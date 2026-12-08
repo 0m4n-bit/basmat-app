@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#155E75">
+<meta name="robots" content="noindex, nofollow">
+<title>لوحة تحكم WEBORA – بصمة التميّز</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=2.0.0">
+<style>
+  .adm .page{max-width:980px;padding-bottom:40px}
+  .adm .topbar{gap:12px}
+  .adm .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  @media (min-width:700px){.adm .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .subc{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+  .subc .top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+  .subc .meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+  .subc .meta b{color:var(--ink);font-weight:600}
+  .filters{display:flex;flex-wrap:wrap;gap:6px}
+  .filters button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--field);background:#fff;font-size:13px;cursor:pointer}
+  .filters button[aria-pressed="true"]{background:var(--pri);border-color:var(--pri);color:#fff}
+  .steps{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.7}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--bg);padding:1px 5px;border-radius:6px;direction:ltr;unicode-bidi:embed;word-break:break-all}
+  .quick{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+</head>
+<body class="adm">
+<div id="app" aria-live="polite"></div>
+<div id="overlay"></div>
+<script src="config.js?v=2.0.0"></script>
+<script src="api.js?v=2.0.0"></script>
+<script>
+(function () {
+  'use strict';
+  var app = document.getElementById('app'), overlay = document.getElementById('overlay');
+  var T = null, D = null, F = { q: '', st: 'all' }, M = null;
+  try { T = localStorage.getItem('basmat_admin_t'); } catch (e) {}
+  var SITE = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(d) { if (!d) return '—'; var p = String(d).slice(0, 10).split('-'); return p.length === 3 ? Number(p[2]) + '/' + Number(p[1]) + '/' + p[0] : d; }
+  function ago(ts) {
+    if (!ts) return 'لم يدخل بعد';
+    var ms = Date.now() - new Date(String(ts).replace(' ', 'T') + '+04:00').getTime(), h = Math.floor(ms / 3600000);
+    if (isNaN(h)) return ts; if (h < 1) return 'منذ أقل من ساعة'; if (h < 24) return 'منذ ' + h + ' ساعة'; var d = Math.floor(h / 24); return d === 1 ? 'منذ يوم' : 'منذ ' + d + ' يوماً';
+  }
+  function toast(m, err) {
+    var el = document.getElementById('toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.className = 'toast' + (err ? ' err' : ''); el.textContent = m; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.display = 'none'; }, err ? 5000 : 2600);
+  }
+  var busyN = 0;
+  function busy(on) { busyN += on ? 1 : -1; overlay.innerHTML = busyN > 0 ? '<div class="loading" role="status" aria-label="جارٍ التحميل"><div class="spinner"></div></div>' : ''; }
+  function run(p, ok) { busy(true); return p.then(function (r) { busy(false); if (ok) toast(ok); return r; }, function (e) { busy(false); toast(e.message, true); if (e.auth) { logout(true); } throw e; }); }
+  function call(action, args) { return window.basmatLicense('admin', [T, action, args || {}]); }
+  function copy(t) { if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () {}, function () {}); toast('تم النسخ'); }
+  function logout(silent) { if (T && !silent) window.basmatLicense('adminLogout', [T]).catch(function () {}); T = null; D = null; try { localStorage.removeItem('basmat_admin_t'); } catch (e) {} render(); }
+
+  var ST = { trial: ['تجريبي', 'c-blue'], active: ['فعّال', 'c-ok'], expired: ['منتهٍ', 'c-red'], suspended: ['موقوف', 'c-gray'] };
+  function chip(s) { var x = ST[s.state.status] || [s.state.status, 'c-gray']; return '<span class="chip ' + x[1] + '">' + x[0] + '</span>'; }
+  function soon(s) { return !s.state.readOnly && s.state.daysLeft !== null && s.state.daysLeft <= 7; }
+
+  /* ---------------- الواجهات ---------------- */
+  function loginView() {
+    return '<div class="login"><form class="box" id="lf"><div style="display:flex;align-items:center;gap:12px"><span class="logo" style="width:52px;height:52px;border-radius:15px;display:inline-flex;align-items:center;justify-content:center;background:var(--pri-d);color:#fff;font-weight:700">W</span><div><h1 style="font-size:21px">لوحة تحكم WEBORA</h1><p class="muted small">مشتركو منصة بصمة التميّز</p></div></div>' +
+      '<div class="card"><label class="field">كلمة مرور اللوحة<input id="apw" class="in" type="password" autocomplete="current-password" required></label><button class="btn pri block" type="submit">دخول</button></div></form></div>';
+  }
+  function filtered() {
+    var q = F.q.trim().toLowerCase();
+    return D.subs.filter(function (s) {
+      if (F.st === 'soon' ? !soon(s) : F.st !== 'all' && s.state.status !== F.st) return false;
+      if (!q) return true;
+      return [s.name, s.school, s.email, s.phone, s.governorate, s.id].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  function subCard(s) {
+    var st = s.stats || {};
+    var left = s.state.daysLeft;
+    var wa = s.phone ? 'https://api.whatsapp.com/send?phone=' + (String(s.phone).replace(/\D/g, '').length === 8 ? '968' : '') + String(s.phone).replace(/\D/g, '') : '';
+    return '<article class="subc"><div class="top"><div style="min-width:0"><h3 style="font-size:15px">' + esc(s.name || s.email) + ' ' + chip(s) + (soon(s) ? ' <span class="chip c-warn">ينتهي قريباً</span>' : '') + '</h3>' +
+      '<p class="small muted" style="margin:2px 0 0">' + esc([s.school || st.school, s.governorate].filter(Boolean).join(' · ') || '—') + '</p></div>' +
+      '<span class="num small muted" title="رمز المشترك">' + esc(s.id) + '</span></div>' +
+      '<div class="meta"><span dir="ltr">' + esc(s.email) + '</span><span>الباقة: <b>' + esc(D.plans[s.plan] || s.plan || '—') + '</b></span><span>ينتهي: <b class="num">' + fmt(s.end) + '</b>' + (left !== null && !s.state.readOnly ? ' (' + left + ' يوم)' : '') + '</span>' +
+      '<span>آخر دخول: <b>' + esc(ago(s.lastSeen)) + '</b></span>' + (s.version ? '<span>الإصدار: <b class="num">' + esc(s.version) + '</b></span>' : '') +
+      (st.teachers != null ? '<span>المعلمون: <b class="num">' + st.teachers + '</b></span><span>الشواهد: <b class="num">' + (st.entries || 0) + '</b></span>' : '') +
+      (!s.serverUrl ? '<span style="color:var(--red)"><b>لم يُضف رابط الخادم</b></span>' : st.setupDone === false ? '<span style="color:var(--amb-d)"><b>لم يُكمل الإعداد</b></span>' : '') + '</div>' +
+      '<div class="btns"><button class="btn sm pri" type="button" data-a="pay" data-id="' + esc(s.id) + '">تسجيل دفعة / تجديد</button><button class="btn sm" type="button" data-a="edit" data-id="' + esc(s.id) + '">تعديل</button>' +
+      (wa ? '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(wa) + '">واتساب</a>' : '') +
+      '<button class="btn sm" type="button" data-a="welcome" data-id="' + esc(s.id) + '">رسالة الترحيب</button></div></article>';
+  }
+  function mainView() {
+    var m = D.summary, list = filtered();
+    var f = function (k, l, n) { return '<button type="button" data-a="filter" data-v="' + k + '" aria-pressed="' + (F.st === k) + '">' + l + (n != null ? ' <span class="num">(' + n + ')</span>' : '') + '</button>'; };
+    return '<div class="shell"><div class="main"><header class="topbar"><span class="logo" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--pri-d);color:#fff;font-weight:700">W</span><div class="t"><span class="sub">بصمة التميّز · نسخة Sheets</span><h1>لوحة تحكم WEBORA</h1></div>' +
+      '<button class="btn sm pri" type="button" data-a="new">+ مشترك جديد</button></header><main class="page">' +
+      '<div class="kpis"><div class="kpi"><b>' + m.total + '</b><span>كل المشتركين</span></div><div class="kpi" style="background:var(--pri-s)"><b style="color:var(--pri-t)">' + (m.active || 0) + '</b><span>فعّال</span></div>' +
+      '<div class="kpi"><b>' + (m.trial || 0) + '</b><span>تجريبي</span></div><div class="kpi warn"><b>' + (m.soon || 0) + '</b><span>ينتهي خلال 7 أيام</span></div>' +
+      '<div class="kpi"><b>' + (m.expired || 0) + '</b><span>منتهٍ</span></div><div class="kpi"><b>' + (m.seen7 || 0) + '</b><span>دخلوا آخر 7 أيام</span></div>' +
+      '<div class="kpi"><b>' + m.revenueMonth + '</b><span>إيراد الشهر (ر.ع)</span></div><div class="kpi"><b>' + m.revenueYear + '</b><span>إيراد السنة (ر.ع)</span></div></div>' +
+      '<section class="card"><label class="field">بحث<input id="q" class="in" type="search" placeholder="الاسم، المدرسة، البريد، الهاتف، الرمز" value="' + esc(F.q) + '"></label>' +
+      '<div class="filters" role="group" aria-label="تصفية">' + f('all', 'الكل', m.total) + f('trial', 'تجريبي', m.trial || 0) + f('active', 'فعّال', m.active || 0) + f('soon', 'ينتهي قريباً', m.soon || 0) + f('expired', 'منتهٍ', m.expired || 0) + f('suspended', 'موقوف', m.suspended || 0) + '</div></section>' +
+      '<div id="list" style="display:flex;flex-direction:column;gap:10px">' + (list.length ? list.map(subCard).join('') : '<div class="empty card" style="text-align:center;color:var(--muted)">لا يوجد مشتركون' + (m.total ? ' بهذا التصفية' : ' بعد. اضغط «+ مشترك جديد».') + '</div>') + '</div>' +
+      paymentsCard() +
+      '<section class="card"><h2>الإعدادات</h2><p class="small muted" style="margin:0">رابط خادم التراخيص (يوضع في config.js وفي LICENSE_URL بقالب الخادم):</p><p style="margin:0"><code>' + esc(D.licenseUrl || '') + '</code></p>' +
+      '<p class="small muted" style="margin:0">رابط المنصة للمشتركين: <a href="' + esc(SITE) + '" target="_blank" rel="noopener" dir="ltr">' + esc(SITE) + '</a></p>' +
+      '<details><summary class="small" style="cursor:pointer">تغيير كلمة مرور اللوحة</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><label class="field">الحالية<input id="op" class="in" type="password" autocomplete="current-password"></label><label class="field">الجديدة (8 أحرف على الأقل)<input id="np" class="in" type="password" autocomplete="new-password"></label><button class="btn" type="button" data-a="chpw">تغيير</button></div></details>' +
+      '<div class="btns"><button class="btn sm" type="button" data-a="reload">تحديث</button><button class="btn sm" type="button" data-a="logout">تسجيل الخروج</button></div><p class="xs muted" style="margin:0">خادم التراخيص ' + esc(D.version) + '</p></section>' +
+      '</main></div></div>' + (M ? modal() : '');
+  }
+  function paymentsCard() {
+    var p = D.payments.slice(0, 15);
+    if (!p.length) return '';
+    var name = function (id) { var s = D.subs.filter(function (x) { return x.id === id; })[0]; return s ? (s.name || s.email) : id; };
+    return '<section class="card"><h2>آخر الدفعات</h2><div class="tablewrap"><table class="table"><thead><tr><th>التاريخ</th><th>المشترك</th><th>المبلغ</th><th>الأشهر</th><th>الطريقة</th><th></th></tr></thead><tbody>' +
+      p.map(function (x) { return '<tr><td class="num">' + fmt(x.date) + '</td><td>' + esc(name(x.subId)) + '</td><td class="num">' + esc(x.amount) + '</td><td class="num">' + esc(x.months) + '</td><td>' + esc(x.method) + '</td><td><button class="btn sm" type="button" data-a="delpay" data-id="' + esc(x.id) + '" aria-label="حذف الدفعة">حذف</button></td></tr>'; }).join('') +
+      '</tbody></table></div><p class="xs muted" style="margin:0">حذف الدفعة لا يغيّر تاريخ الانتهاء؛ عدّله يدوياً من «تعديل» إن لزم.</p></section>';
+  }
+  function byId(id) { return D.subs.filter(function (x) { return x.id === id; })[0]; }
+  function inp(k, label, v, type, extra) { return '<label class="field">' + label + '<input class="in" data-f="' + k + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '></label>'; }
+  function sel(k, label, v, opts) { return '<label class="field">' + label + '<select class="in" data-f="' + k + '">' + Object.keys(opts).map(function (o) { return '<option value="' + o + '"' + (o === v ? ' selected' : '') + '>' + esc(opts[o]) + '</option>'; }).join('') + '</select></label>'; }
+  function modal() {
+    var b = '';
+    if (M.kind === 'edit') {
+      var s = M.id ? byId(M.id) : { plan: 'trial', status: 'trial' };
+      b = '<h2>' + (M.id ? 'تعديل المشترك' : 'مشترك جديد') + '</h2>' +
+        (!M.id ? '<ol class="steps"><li>في حساب Google الخاص بالمشترك: افتح قالب الخادم ← «إنشاء نسخة».</li><li>شغّل الدالة <code>setup</code> ووافق على الأذونات.</li><li>نشر ← عملية نشر جديدة ← تطبيق ويب (تنفيذ: أنا، الوصول: أي شخص) ← انسخ الرابط.</li><li>الصق الرابط هنا مع بريد الحساب نفسه، ثم أرسل للمشترك «رسالة الترحيب».</li></ol>' : '') +
+        inp('email', 'بريد حساب Google للمشترك *', s.email, 'email', 'dir="ltr" required') + inp('serverUrl', 'رابط خادم المشترك (ينتهي بـ /exec)', s.serverUrl, 'url', 'dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"') +
+        '<div class="grid2">' + inp('name', 'الاسم', s.name) + inp('phone', 'الهاتف', s.phone, 'tel') + '</div>' +
+        '<div class="grid2">' + inp('school', 'المدرسة', s.school) + inp('governorate', 'المحافظة', s.governorate) + '</div>' +
+        '<div class="grid2">' + sel('plan', 'الباقة', s.plan || 'trial', D.plans) + sel('status', 'الحالة', s.status || 'trial', D.statuses) + '</div>' +
+        '<div class="grid2">' + inp('start', 'البداية', s.start || '', 'date') + inp('end', 'الانتهاء', s.end || '', 'date') + '</div>' +
+        (!M.id ? '<p class="xs muted" style="margin:0">إن تُرك تاريخ الانتهاء فارغاً: تجربة مجانية 14 يوماً من اليوم.</p>' : '') +
+        inp('price', 'السعر المتفق عليه (ر.ع)', s.price) + '<label class="field">ملاحظات<textarea class="in" rows="2" data-f="notes">' + esc(s.notes || '') + '</textarea></label>' +
+        '<div class="btns"><button class="btn pri" type="button" data-a="save">حفظ</button><button class="btn" type="button" data-a="close">إلغاء</button>' + (M.id ? '<button class="btn danger" type="button" data-a="del" data-id="' + esc(M.id) + '">حذف المشترك</button>' : '') + '</div>';
+    } else if (M.kind === 'pay') {
+      var s2 = byId(M.id);
+      b = '<h2>دفعة / تجديد – ' + esc(s2.name || s2.email) + '</h2><p class="small muted" style="margin:0">ينتهي حالياً: <b class="num">' + fmt(s2.end) + '</b>. التمديد يبدأ من تاريخ الانتهاء إن لم يكن قد مضى، وإلا من اليوم.</p>' +
+        '<div class="quick" role="group" aria-label="مدد شائعة">' + [[1, 'شهر'], [4, 'فصل (4 أشهر)'], [12, 'سنة']].map(function (q) { return '<button class="btn sm" type="button" data-a="months" data-v="' + q[0] + '">' + q[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="grid2">' + inp('months', 'عدد الأشهر', M.months || 1, 'number', 'min="0" max="36"') + inp('amount', 'المبلغ (ر.ع)', s2.price || '', 'text', 'inputmode="decimal"') + '</div>' +
+        '<div class="grid2">' + inp('date', 'تاريخ الدفع', new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10), 'date') + sel('method', 'الطريقة', 'تحويل بنكي', { 'تحويل بنكي': 'تحويل بنكي', 'نقداً': 'نقداً', 'ثواني': 'ثواني', 'أخرى': 'أخرى' }) + '</div>' +
+        '<label class="field">ملاحظات<input class="in" data-f="notes"></label>' +
+        '<div class="btns"><button class="btn pri" type="button" data-a="savepay">حفظ الدفعة وتمديد الاشتراك</button><button class="btn" type="button" data-a="close">إلغاء</button></div>';
+    } else if (M.kind === 'welcome') {
+      var s3 = byId(M.id), txt = welcomeText(s3);
+      b = '<h2>رسالة الترحيب</h2><textarea class="in" rows="11" id="wt">' + esc(txt) + '</textarea><p class="xs muted" style="margin:0">أضف كلمة المرور المؤقتة (من سجل الدالة setup) قبل الإرسال.</p>' +
+        '<div class="btns"><button class="btn pri" type="button" data-a="copywt">نسخ</button>' + (s3.phone ? '<a class="btn" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=' + (String(s3.phone).replace(/\D/g, '').length === 8 ? '968' : '') + String(s3.phone).replace(/\D/g, '') + '&text=' + encodeURIComponent(txt) + '">إرسال بواتساب</a>' : '') + '<button class="btn" type="button" data-a="close">إغلاق</button></div>';
+    }
+    return '<div class="modal-bg" data-a="bg"><div class="modal" role="dialog" aria-modal="true">' + b + '</div></div>';
+  }
+  function welcomeText(s) {
+    return 'السلام عليكم ' + (s.name || '') + '،\nأهلاً بك في منصة بصمة التميّز 🌟\n\nرابط المنصة: ' + SITE + '\nالبريد: ' + s.email + '\nكلمة المرور المؤقتة: ……\n\n' +
+      'عند أول دخول ستظهر خطوات إعداد سريعة (المدرسة، المجال، الفريق). يُرجى تغيير كلمة المرور من الإعدادات.\n' +
+      (s.state && s.state.status === 'trial' ? 'الفترة التجريبية حتى ' + fmt(s.end) + '.\n' : '') + '\nللدعم: WEBORA 97464626';
+  }
+  function render() {
+    if (!T) { app.innerHTML = loginView(); var p = document.getElementById('apw'); if (p) p.focus(); return; }
+    if (!D) { app.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>'; return; }
+    var y = window.scrollY; app.innerHTML = mainView(); window.scrollTo(0, y);
+    var f = app.querySelector('.modal .in'); if (f && M && !M.focused) { f.focus(); M.focused = true; }
+  }
+  function load() { return run(call('list')).then(function (d) { D = d; render(); }); }
+  function collect() { var o = {}; app.querySelectorAll('.modal [data-f]').forEach(function (x) { o[x.dataset.f] = x.value.trim(); }); return o; }
+
+  document.addEventListener('submit', function (ev) {
+    if (ev.target.id !== 'lf') return; ev.preventDefault();
+    run(window.basmatLicense('adminLogin', [document.getElementById('apw').value])).then(function (r) { T = r.token; try { localStorage.setItem('basmat_admin_t', T); } catch (e) {} render(); return load(); });
+  });
+  document.addEventListener('input', function (ev) {
+    if (ev.target.id !== 'q') return;
+    F.q = ev.target.value;
+    var box = document.getElementById('list'), l = filtered();
+    box.innerHTML = l.length ? l.map(subCard).join('') : '<div class="empty card" style="text-align:center;color:var(--muted)">لا نتائج</div>';
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && M) { M = null; render(); } });
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-a]'); if (!el) return;
+    var a = el.dataset.a, id = el.dataset.id;
+    if (a === 'bg' && ev.target !== el) return;
+    if (a === 'filter') { F.st = el.dataset.v; render(); }
+    else if (a === 'new') { M = { kind: 'edit' }; render(); }
+    else if (a === 'edit') { M = { kind: 'edit', id: id }; render(); }
+    else if (a === 'pay') { M = { kind: 'pay', id: id }; render(); }
+    else if (a === 'welcome') { M = { kind: 'welcome', id: id }; render(); }
+    else if (a === 'close' || a === 'bg') { M = null; render(); }
+    else if (a === 'months') { var x = app.querySelector('[data-f="months"]'); if (x) x.value = el.dataset.v; }
+    else if (a === 'copywt') { copy(document.getElementById('wt').value); }
+    else if (a === 'save') {
+      var o = collect(); if (!o.email) { toast('البريد مطلوب', true); return; }
+      if (M.id) o.id = M.id;
+      run(call('saveSub', { sub: o }), 'تم الحفظ').then(function (s) { var wasNew = !M.id; M = wasNew ? { kind: 'welcome', id: s.id } : null; return load(); });
+    }
+    else if (a === 'del') { if (!confirm('حذف المشترك ودفعاته من اللوحة؟ (بياناته في حسابه لا تُحذف)')) return; run(call('deleteSub', { id: id }), 'تم الحذف').then(function () { M = null; return load(); }); }
+    else if (a === 'savepay') {
+      var p = collect(); p.subId = M.id;
+      run(call('addPayment', { payment: p }), 'تم تسجيل الدفعة').then(function (r) { M = null; toast('ينتهي الاشتراك الآن في ' + fmt(r.sub.end)); return load(); });
+    }
+    else if (a === 'delpay') { if (!confirm('حذف هذه الدفعة؟')) return; run(call('deletePayment', { id: id }), 'تم الحذف').then(load); }
+    else if (a === 'chpw') {
+      var n = document.getElementById('np').value; if (n.length < 8) { toast('كلمة المرور الجديدة 8 أحرف على الأقل', true); return; }
+      run(call('changePassword', { old: document.getElementById('op').value, password: n }), 'تم تغيير كلمة المرور').then(function (r) { T = r.token; try { localStorage.setItem('basmat_admin_t', T); } catch (e) {} });
+    }
+    else if (a === 'reload') load();
+    else if (a === 'logout') logout();
+  });
+  window.addEventListener('unhandledrejection', function (ev) { ev.preventDefault(); });
+  render();
+  if (T) load().catch(function () {});
+})();
+</script>
+</body>
+</html>
