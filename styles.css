@@ -179,3 +179,5 @@ details.card[open]>summary::after{transform:rotate(180deg)}
 .kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
 .kv b{word-break:break-all}
 fieldset.field legend{font-weight:600;font-size:13px;padding:0}
+.demo-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.demo-bar .btns{flex-wrap:wrap}

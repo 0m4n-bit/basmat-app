@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2.0.0">
+<link rel="stylesheet" href="styles.css?v=2.1.0">
 <style>
   .adm .page{max-width:980px;padding-bottom:40px}
   .adm .topbar{gap:12px}
@@ -31,8 +31,8 @@
 <body class="adm">
 <div id="app" aria-live="polite"></div>
 <div id="overlay"></div>
-<script src="config.js?v=2.0.0"></script>
-<script src="api.js?v=2.0.0"></script>
+<script src="config.js?v=2.1.0"></script>
+<script src="api.js?v=2.1.0"></script>
 <script>
 (function () {
   'use strict';
@@ -59,7 +59,7 @@
   function copy(t) { if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () {}, function () {}); toast('تم النسخ'); }
   function logout(silent) { if (T && !silent) window.basmatLicense('adminLogout', [T]).catch(function () {}); T = null; D = null; try { localStorage.removeItem('basmat_admin_t'); } catch (e) {} render(); }
 
-  var ST = { trial: ['تجريبي', 'c-blue'], active: ['فعّال', 'c-ok'], expired: ['منتهٍ', 'c-red'], suspended: ['موقوف', 'c-gray'] };
+  var ST = { pending: ['طلب جديد', 'c-warn'], trial: ['تجريبي', 'c-blue'], active: ['فعّال', 'c-ok'], expired: ['منتهٍ', 'c-red'], suspended: ['موقوف', 'c-gray'] };
   function chip(s) { var x = ST[s.state.status] || [s.state.status, 'c-gray']; return '<span class="chip ' + x[1] + '">' + x[0] + '</span>'; }
   function soon(s) { return !s.state.readOnly && s.state.daysLeft !== null && s.state.daysLeft <= 7; }
 
@@ -80,6 +80,13 @@
     var st = s.stats || {};
     var left = s.state.daysLeft;
     var wa = s.phone ? 'https://api.whatsapp.com/send?phone=' + (String(s.phone).replace(/\D/g, '').length === 8 ? '968' : '') + String(s.phone).replace(/\D/g, '') : '';
+    if (s.status === 'pending') {
+      return '<article class="subc" style="border-color:var(--amb-b)"><div class="top"><div style="min-width:0"><h3 style="font-size:15px">' + esc(s.name || s.email) + ' ' + chip(s) + '</h3>' +
+        '<p class="small muted" style="margin:2px 0 0">' + esc([s.school, s.governorate].filter(Boolean).join(' · ') || '—') + '</p></div><span class="num small muted">' + esc(s.id) + '</span></div>' +
+        '<div class="meta"><span dir="ltr">' + esc(s.email) + '</span><span dir="ltr">' + esc(s.phone || '') + '</span>' + (s.field ? '<span>المجال: <b>' + esc(s.field) + '</b></span>' : '') +
+        '<span>الباقة المطلوبة: <b>' + esc(D.plans[s.plan] || '—') + '</b></span><span>وصل: <b>' + esc(ago(s.createdAt)) + '</b></span>' + (s.notes ? '<span>ملاحظات: <b>' + esc(s.notes) + '</b></span>' : '') + '</div>' +
+        '<div class="btns"><button class="btn sm pri" type="button" data-a="edit" data-id="' + esc(s.id) + '">تجهيز وتفعيل</button>' + (wa ? '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(wa) + '">واتساب</a>' : '') + '</div></article>';
+    }
     return '<article class="subc"><div class="top"><div style="min-width:0"><h3 style="font-size:15px">' + esc(s.name || s.email) + ' ' + chip(s) + (soon(s) ? ' <span class="chip c-warn">ينتهي قريباً</span>' : '') + '</h3>' +
       '<p class="small muted" style="margin:2px 0 0">' + esc([s.school || st.school, s.governorate].filter(Boolean).join(' · ') || '—') + '</p></div>' +
       '<span class="num small muted" title="رمز المشترك">' + esc(s.id) + '</span></div>' +
@@ -96,16 +103,19 @@
     var f = function (k, l, n) { return '<button type="button" data-a="filter" data-v="' + k + '" aria-pressed="' + (F.st === k) + '">' + l + (n != null ? ' <span class="num">(' + n + ')</span>' : '') + '</button>'; };
     return '<div class="shell"><div class="main"><header class="topbar"><span class="logo" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--pri-d);color:#fff;font-weight:700">W</span><div class="t"><span class="sub">بصمة التميّز · نسخة Sheets</span><h1>لوحة تحكم WEBORA</h1></div>' +
       '<button class="btn sm pri" type="button" data-a="new">+ مشترك جديد</button></header><main class="page">' +
+      (m.pending ? '<button type="button" class="note warn" data-a="filter" data-v="pending" style="text-align:start;cursor:pointer;width:100%"><b>' + m.pending + ' طلب اشتراك جديد</b> بانتظار التجهيز – اضغط للعرض</button>' : '') +
       '<div class="kpis"><div class="kpi"><b>' + m.total + '</b><span>كل المشتركين</span></div><div class="kpi" style="background:var(--pri-s)"><b style="color:var(--pri-t)">' + (m.active || 0) + '</b><span>فعّال</span></div>' +
       '<div class="kpi"><b>' + (m.trial || 0) + '</b><span>تجريبي</span></div><div class="kpi warn"><b>' + (m.soon || 0) + '</b><span>ينتهي خلال 7 أيام</span></div>' +
       '<div class="kpi"><b>' + (m.expired || 0) + '</b><span>منتهٍ</span></div><div class="kpi"><b>' + (m.seen7 || 0) + '</b><span>دخلوا آخر 7 أيام</span></div>' +
       '<div class="kpi"><b>' + m.revenueMonth + '</b><span>إيراد الشهر (ر.ع)</span></div><div class="kpi"><b>' + m.revenueYear + '</b><span>إيراد السنة (ر.ع)</span></div></div>' +
       '<section class="card"><label class="field">بحث<input id="q" class="in" type="search" placeholder="الاسم، المدرسة، البريد، الهاتف، الرمز" value="' + esc(F.q) + '"></label>' +
-      '<div class="filters" role="group" aria-label="تصفية">' + f('all', 'الكل', m.total) + f('trial', 'تجريبي', m.trial || 0) + f('active', 'فعّال', m.active || 0) + f('soon', 'ينتهي قريباً', m.soon || 0) + f('expired', 'منتهٍ', m.expired || 0) + f('suspended', 'موقوف', m.suspended || 0) + '</div></section>' +
+      '<div class="filters" role="group" aria-label="تصفية">' + f('all', 'الكل', m.total) + f('pending', 'طلبات جديدة', m.pending || 0) + f('trial', 'تجريبي', m.trial || 0) + f('active', 'فعّال', m.active || 0) + f('soon', 'ينتهي قريباً', m.soon || 0) + f('expired', 'منتهٍ', m.expired || 0) + f('suspended', 'موقوف', m.suspended || 0) + '</div></section>' +
       '<div id="list" style="display:flex;flex-direction:column;gap:10px">' + (list.length ? list.map(subCard).join('') : '<div class="empty card" style="text-align:center;color:var(--muted)">لا يوجد مشتركون' + (m.total ? ' بهذا التصفية' : ' بعد. اضغط «+ مشترك جديد».') + '</div>') + '</div>' +
       paymentsCard() +
       '<section class="card"><h2>الإعدادات</h2><p class="small muted" style="margin:0">رابط خادم التراخيص (يوضع في config.js وفي LICENSE_URL بقالب الخادم):</p><p style="margin:0"><code>' + esc(D.licenseUrl || '') + '</code></p>' +
       '<p class="small muted" style="margin:0">رابط المنصة للمشتركين: <a href="' + esc(SITE) + '" target="_blank" rel="noopener" dir="ltr">' + esc(SITE) + '</a></p>' +
+      '<label class="field">رابط النسخة التجريبية (خادم المدرسة المثال)<input id="demoUrl" class="in" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(D.demoUrl || '') + '"></label>' +
+      '<button class="btn sm" type="button" data-a="setdemo">حفظ رابط النسخة التجريبية</button>' + (D.demoUrl ? '' : '<p class="xs" style="margin:0;color:var(--red)">بدون هذا الرابط لا تفتح المنصة للزوار مباشرة.</p>') +
       '<details><summary class="small" style="cursor:pointer">تغيير كلمة مرور اللوحة</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><label class="field">الحالية<input id="op" class="in" type="password" autocomplete="current-password"></label><label class="field">الجديدة (8 أحرف على الأقل)<input id="np" class="in" type="password" autocomplete="new-password"></label><button class="btn" type="button" data-a="chpw">تغيير</button></div></details>' +
       '<div class="btns"><button class="btn sm" type="button" data-a="reload">تحديث</button><button class="btn sm" type="button" data-a="logout">تسجيل الخروج</button></div><p class="xs muted" style="margin:0">خادم التراخيص ' + esc(D.version) + '</p></section>' +
       '</main></div></div>' + (M ? modal() : '');
@@ -125,14 +135,15 @@
     var b = '';
     if (M.kind === 'edit') {
       var s = M.id ? byId(M.id) : { plan: 'trial', status: 'trial' };
-      b = '<h2>' + (M.id ? 'تعديل المشترك' : 'مشترك جديد') + '</h2>' +
-        (!M.id ? '<ol class="steps"><li>في حساب Google الخاص بالمشترك: افتح قالب الخادم ← «إنشاء نسخة».</li><li>شغّل الدالة <code>setup</code> ووافق على الأذونات.</li><li>نشر ← عملية نشر جديدة ← تطبيق ويب (تنفيذ: أنا، الوصول: أي شخص) ← انسخ الرابط.</li><li>الصق الرابط هنا مع بريد الحساب نفسه، ثم أرسل للمشترك «رسالة الترحيب».</li></ol>' : '') +
+      var pend = s.status === 'pending';
+      b = '<h2>' + (pend ? 'تجهيز وتفعيل الطلب' : M.id ? 'تعديل المشترك' : 'مشترك جديد') + '</h2>' +
+        (!M.id || pend ? '<ol class="steps"><li>في حساب Google الخاص بالمشترك: افتح قالب الخادم ← «إنشاء نسخة».</li><li>شغّل الدالة <code>setup</code> ووافق على الأذونات.</li><li>نشر ← عملية نشر جديدة ← تطبيق ويب (تنفيذ: أنا، الوصول: أي شخص) ← انسخ الرابط.</li><li>الصق الرابط هنا مع بريد الحساب نفسه، ثم أرسل للمشترك «رسالة الترحيب».</li></ol>' : '') +
         inp('email', 'بريد حساب Google للمشترك *', s.email, 'email', 'dir="ltr" required') + inp('serverUrl', 'رابط خادم المشترك (ينتهي بـ /exec)', s.serverUrl, 'url', 'dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"') +
         '<div class="grid2">' + inp('name', 'الاسم', s.name) + inp('phone', 'الهاتف', s.phone, 'tel') + '</div>' +
         '<div class="grid2">' + inp('school', 'المدرسة', s.school) + inp('governorate', 'المحافظة', s.governorate) + '</div>' +
-        '<div class="grid2">' + sel('plan', 'الباقة', s.plan || 'trial', D.plans) + sel('status', 'الحالة', s.status || 'trial', D.statuses) + '</div>' +
+        '<div class="grid2">' + sel('plan', 'الباقة', s.plan || 'trial', D.plans) + sel('status', 'الحالة', pend ? 'trial' : (s.status || 'trial'), D.statuses) + '</div>' +
         '<div class="grid2">' + inp('start', 'البداية', s.start || '', 'date') + inp('end', 'الانتهاء', s.end || '', 'date') + '</div>' +
-        (!M.id ? '<p class="xs muted" style="margin:0">إن تُرك تاريخ الانتهاء فارغاً: تجربة مجانية 14 يوماً من اليوم.</p>' : '') +
+        (!M.id || pend ? '<p class="xs muted" style="margin:0">إن تُرك تاريخ الانتهاء فارغاً: تجربة مجانية 14 يوماً من اليوم.</p>' : '') +
         inp('price', 'السعر المتفق عليه (ر.ع)', s.price) + '<label class="field">ملاحظات<textarea class="in" rows="2" data-f="notes">' + esc(s.notes || '') + '</textarea></label>' +
         '<div class="btns"><button class="btn pri" type="button" data-a="save">حفظ</button><button class="btn" type="button" data-a="close">إلغاء</button>' + (M.id ? '<button class="btn danger" type="button" data-a="del" data-id="' + esc(M.id) + '">حذف المشترك</button>' : '') + '</div>';
     } else if (M.kind === 'pay') {
@@ -203,6 +214,7 @@
       run(call('changePassword', { old: document.getElementById('op').value, password: n }), 'تم تغيير كلمة المرور').then(function (r) { T = r.token; try { localStorage.setItem('basmat_admin_t', T); } catch (e) {} });
     }
     else if (a === 'reload') load();
+    else if (a === 'setdemo') { run(call('setDemo', { url: document.getElementById('demoUrl').value.trim() }), 'تم الحفظ').then(load); }
     else if (a === 'logout') logout();
   });
   window.addEventListener('unhandledrejection', function (ev) { ev.preventDefault(); });

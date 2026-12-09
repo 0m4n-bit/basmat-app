@@ -1,4 +1,4 @@
-/* منصة بصمة التميّز 2.0.0 – واجهة المعلم الأول (تطبيق صفحة واحدة، واجهة واحدة لكل المشتركين) */
+/* منصة بصمة التميّز 2.1.0 – واجهة المعلم الأول (تطبيق صفحة واحدة، واجهة واحدة لكل المشتركين) */
 (function () {
 'use strict';
 
@@ -68,15 +68,21 @@ function ic(name, size, color) { return '<svg data-i="' + name + '" width="' + (
 function rpc(fnName, args) {
   return window.basmatRpc(fnName, args).then(null, function (e) {
     if (e && e.auth) { forgetToken(); S.token = null; render(); }
+    if (e && e.subscribe) { openSubscribe(); e.silent = true; }
     throw e;
   });
 }
-function call(action, args) { return rpc('api', [S.token, action, args || {}]); }
+var DEMO_READ = { bootstrap: 1, gradeStudents: 1, syncGrades: 1 };
+function call(action, args) {
+  if (S.demo && !DEMO_READ[action]) { openSubscribe(); var e = new Error('subscribe'); e.silent = true; return Promise.reject(e); }
+  return rpc('api', [S.token, action, args || {}]);
+}
+function openSubscribe() { S.temp.subDone = null; if (S.view !== 'subscribe') go('subscribe'); }
 var busyCount = 0;
 function busy(on) { busyCount += on ? 1 : -1; overlayEl.innerHTML = busyCount > 0 ? '<div class="loading" role="status" aria-label="جارٍ التحميل"><div class="spinner"></div></div>' : ''; }
 function run(promise, okMsg) {
   busy(true);
-  return promise.then(function (r) { busy(false); if (okMsg) toast(okMsg); return r; }, function (e) { busy(false); toast(e.message, true); throw e; });
+  return promise.then(function (r) { busy(false); if (okMsg) toast(okMsg); return r; }, function (e) { busy(false); if (!(e && e.silent)) toast(e.message, true); throw e; });
 }
 var toastTimer;
 function toast(msg, err) {
@@ -203,8 +209,8 @@ function shell(title, sub, body, opts) {
   return '<div class="shell"><nav class="nav" aria-label="التنقل الرئيسي"><div class="brand"><span class="logo">' + ic('logo', 22, '#fff') + '</span>بصمة التميّز</div>' +
     navBtn('home', 'خريطتي', 'home') + navBtn('teachers', 'المعلمون', 'users') + navBtn('inbox', 'الوارد', 'inbox', nb) + navBtn('more', 'المزيد', 'grid') + '</nav>' +
     '<div class="main"><header class="topbar">' + (root ? '<span class="logo" aria-hidden="true">' + ic('logo', 22, '#fff') + '</span>' : '<button type="button" class="iconbtn" data-act="back" aria-label="رجوع">' + ic('back') + '</button>') +
-    '<div class="t">' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '<h1>' + esc(title) + '</h1></div>' + (opts.right || '') + '</header>' +
-    '<main class="page">' + licenseBanner(S.view === 'home') + body + '</main></div></div>';
+    '<div class="t">' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '<h1>' + esc(title) + '</h1></div>' + (opts.right || '') + (S.demo && S.view !== 'subscribe' ? '<button type="button" class="btn sm pri" data-act="subscribe" style="flex:none">اشترك</button>' : '') + '</header>' +
+    '<main class="page">' + (S.demo ? (S.view === 'subscribe' ? '' : demoBanner()) : licenseBanner(S.view === 'home')) + body + '</main></div></div>';
 }
 function isLocked() { return !!(S.d && S.d.license && S.d.license.readOnly); }
 function licenseBanner(home) {
@@ -228,6 +234,7 @@ function rootOf(v) {
 }
 
 function render() {
+  if (S.showLogin) { appEl.innerHTML = loginView(); var e0 = document.getElementById('em'); if (e0) e0.focus(); return; }
   if (!S.token) { appEl.innerHTML = loginView(); var p = document.getElementById('pw'); if (p) p.focus(); return; }
   if (!S.d && S.loadErr) {
     appEl.innerHTML = '<div class="login"><div class="box"><div class="card" style="text-align:center;display:flex;flex-direction:column;gap:12px"><h2 style="margin:0">تعذّر تحميل المنصة</h2><p class="small muted" style="margin:0">' + esc(S.loadErr) + '</p>' +
@@ -242,11 +249,26 @@ function render() {
   var af = appEl.querySelector('[data-autofocus]'); if (af) af.focus();
 }
 
+function startDemo() {
+  S.demo = true; S.showLogin = false; S.token = null; S.d = null; S.loadErr = null; S.view = 'home'; S.stack = []; S.p = {};
+  appEl.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>';
+  return window.basmatLicense('demo', []).then(function (r) {
+    window.BASMAT_API = r.serverUrl; window.BASMAT_CODE = 'DEMO';
+    return window.basmatRpc('demoLogin', []);
+  }).then(function (r) { S.token = r.token; return load(); }).catch(function (e) {
+    S.demo = false; S.token = null; S.d = null; S.demoErr = (e && e.message) || ''; render();
+  });
+}
+function demoBanner() {
+  return '<div class="note info demo-bar"><span><b>نسخة تجريبية</b> ببيانات مدرسة مثال – تصفّح كل شيء، وعند الاشتراك تبدأ منصتك الخاصة.</span>' +
+    '<span class="btns" style="margin:0"><button class="btn sm pri" type="button" data-act="subscribe">اشترك الآن</button><button class="btn sm" type="button" data-act="showLogin">دخول المشتركين</button></span></div>';
+}
 function loginView() {
   var srv = window.basmatServer ? window.basmatServer() : null;
   return '<div class="login"><form class="box" data-form="login"><div style="display:flex;align-items:center;gap:12px"><span class="logo" style="width:52px;height:52px;border-radius:15px">' + ic('logo', 28, '#fff') + '</span><div><h1 style="font-size:22px">بصمة التميّز</h1><p class="muted small">منصة الأداء والأثر للمعلم الأول</p></div></div>' +
     '<div class="card"><label class="field">البريد الإلكتروني<input id="em" class="in" type="email" inputmode="email" autocomplete="username" dir="ltr" required value="' + attr(srv && srv.email || '') + '"></label>' +
     '<label class="field">كلمة المرور<input id="pw" class="in" type="password" autocomplete="current-password" required></label><button class="btn pri block" type="submit">دخول</button></div>' +
+    (S.demoErr === undefined || S.showLogin ? '<button class="btn block" type="button" data-act="backDemo">تصفّح المنصة بدون حساب</button>' : '') +
     '<p class="muted xs" style="text-align:center">«أوثّق ممارستي، أقيس أثرها، وأقود التغيير.»</p>' +
     '<p class="muted xs" style="text-align:center">للاشتراك أو استعادة كلمة المرور: <a href="' + attr(waUrl('السلام عليكم، أرغب بالاستفسار عن منصة بصمة التميّز').replace('send?', 'send?phone=968' + contactNo() + '&')) + '" target="_blank" rel="noopener">WEBORA ' + esc(contactNo()) + '</a></p>' + langSwitch() + '</form></div>';
 }
@@ -591,8 +613,40 @@ V.response = function (p) {
 V.more = function () {
   var items = [['forms', 'النماذج والروابط', 'link'], ['visits', 'الزيارات الصفية', 'eye'], ['grades', 'تحليل النتائج', 'chart'], ['register', 'سجل المعلم الأول', 'book'], ['plan', 'خطة المادة', 'target'], ['cv', 'المشاركات والمساهمات', 'award'], ['comps', 'المسابقات', 'trophy'], ['meetings', 'الاجتماعات', 'meet'], ['followups', 'المتابعة الشهرية', 'check'], ['profdev', 'الإنماء المهني', 'cap'], ['settings', 'الإعدادات', 'gear']];
   var b = '<section class="card flush">' + items.map(function (x) { return '<button type="button" class="row" data-act="go" data-v="' + x[0] + '"><span class="avatar" style="background:var(--pri-s);border-radius:12px">' + ic(x[2], 20, 'var(--pri)') + '</span><span class="grow"><span class="ttl">' + x[1] + '</span></span>' + ic('chev', 18) + '</button>'; }).join('') + '</section>';
+  if (S.demo) b = '<section class="card" style="display:flex;flex-direction:column;gap:8px"><h2>منصتك الخاصة</h2><p class="small muted" style="margin:0">كل ما تراه هنا جاهز لمدرستك بعد الاشتراك، مع تجربة مجانية 14 يوماً.</p><button class="btn pri block" type="button" data-act="subscribe">اشترك الآن</button><button class="btn block" type="button" data-act="showLogin">دخول المشتركين</button></section>' + b;
   b += '<p class="xs muted" style="text-align:center">بصمة التميّز ' + esc(C().APP_VERSION) + ' · WEBORA</p>';
   return shell('المزيد', S.d.settings.currentYear, b);
+};
+
+/* ---------- الاشتراك (v2.1) ---------- */
+V.subscribe = function () {
+  var c = C(), w = S.temp.sub || (S.temp.sub = { plan: 'yearly' }), done = S.temp.subDone;
+  if (done) {
+    var msg = 'السلام عليكم، أرسلت طلب اشتراك في منصة بصمة التميّز\nالاسم: ' + done.name + '\nالمدرسة: ' + done.school + '\nالبريد: ' + done.email + '\nرقم الطلب: ' + done.code;
+    return shell('تم استلام طلبك', 'منصة بصمة التميّز', '<section class="card" style="text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center">' +
+      '<span class="logo" style="width:56px;height:56px;border-radius:50%;background:var(--pri-s);color:var(--pri)">' + ic('check', 30, 'var(--pri)') + '</span>' +
+      '<h2 style="margin:0">شكراً، وصلنا طلبك ✓</h2><p class="small" style="margin:0">رقم الطلب: <b class="num">' + esc(done.code) + '</b></p>' +
+      '<p class="small muted" style="margin:0">سيجهّز فريق WEBORA منصتك الخاصة في حساب Google الذي كتبته، ثم نرسل لك رابط الدخول وكلمة المرور عبر واتساب. تبدأ بعدها التجربة المجانية 14 يوماً.</p>' +
+      '<a class="btn pri block" target="_blank" rel="noopener" href="' + attr('https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent(msg)) + '">إرسال تأكيد عبر واتساب (أسرع)</a>' +
+      '<button class="btn block" type="button" data-act="nav" data-v="home">العودة للنسخة التجريبية</button></section>');
+  }
+  var inp = function (k, label, type, ph, req, extra) { return '<label class="field"><span>' + label + (req ? ' <span aria-hidden="true" style="color:var(--red)">*</span>' : '') + '</span><input class="in" data-sb="' + k + '" ' + numAttr(type) + ' value="' + attr(w[k] || '') + '" placeholder="' + attr(ph || '') + '"' + (req ? ' required aria-required="true"' : '') + (extra || '') + '></label>'; };
+  var plans = [['monthly', 'شهري'], ['term', 'فصلي'], ['yearly', 'سنوي (الأوفر)'], ['school', 'ترخيص مدرسة']];
+  var b = '<section class="hero"><span class="lbl">منصتك الخاصة</span><h2 style="margin:4px 0 6px;color:#fff">ابدأ ملفك كمعلم أول بكل سهولة</h2>' +
+    '<ul class="small" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>تجربة مجانية 14 يوماً</li><li>بياناتك محفوظة في حسابك على Google</li><li>كل الاستمارات والسجلات والطباعة جاهزة كما رأيتها</li><li>إعداد سريع بخطوات بسيطة ودعم عبر واتساب</li></ul></section>' +
+    '<form class="card" data-form="subscribe" novalidate><h2>طلب اشتراك</h2>' +
+    inp('name', 'الاسم الكامل', 'text', '', true, ' autocomplete="name"') +
+    inp('email', 'بريد Google (Gmail)', 'email', 'name@gmail.com', true, ' dir="ltr" autocomplete="email"') + '<p class="xs muted" style="margin:-4px 0 0">تُحفظ بيانات منصتك في حساب Google هذا.</p>' +
+    inp('phone', 'رقم الهاتف (واتساب)', 'tel', '9XXXXXXX', true, ' autocomplete="tel"') +
+    inp('school', 'اسم المدرسة', 'text', '', true) +
+    '<div class="grid2"><label class="field">المحافظة<select class="in" data-sb="governorate"><option value="">اختيار</option>' + (c.GOVERNORATES || []).map(function (g) { return '<option' + (g === w.governorate ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="field">المجال/المادة<select class="in" data-sb="field"><option value="">اختيار</option>' + (c.FIELD_PRESETS || []).map(function (p) { return '<option' + (p.name === w.field ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '<option' + (w.field === 'أخرى' ? ' selected' : '') + '>أخرى</option></select></label></div>' +
+    '<fieldset class="field" style="border:0;padding:0;margin:0"><legend style="margin-bottom:6px">الباقة المفضلة</legend><div class="chips" style="gap:8px">' +
+    plans.map(function (p) { return '<label class="check" style="flex:1;min-width:120px"><input type="radio" name="sbplan" value="' + p[0] + '"' + (w.plan === p[0] ? ' checked' : '') + '><span>' + p[1] + '</span></label>'; }).join('') + '</div></fieldset>' +
+    '<label class="field">ملاحظات (اختياري)<textarea class="in" rows="2" data-sb="notes">' + esc(w.notes || '') + '</textarea></label>' +
+    '<div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"><input type="text" data-sb="website" tabindex="-1" autocomplete="off"></div>' +
+    '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تصلك تفاصيل الأسعار وطريقة الدفع عبر واتساب. للاستفسار: WEBORA ' + esc(contactNo()) + '</p></form>';
+  return shell('الاشتراك', 'منصة بصمة التميّز', b);
 };
 
 /* ---------- النماذج ---------- */
@@ -1141,7 +1195,7 @@ V.settings = function () {
   var cls = Array.isArray(s.classes) ? s.classes : [];
   var L = S.d.license || {}, srv = (window.basmatServer && window.basmatServer()) || {};
   var stName = { trial: 'تجريبي', active: 'فعّال', expired: 'منتهٍ', suspended: 'موقوف', unknown: 'غير مفعّل', dev: 'وضع التطوير', offline: 'غير متصل' }[L.status] || L.status || '';
-  var b = '<section class="card"><h2>الاشتراك</h2><div class="kv"><div><span class="muted small">الحساب</span><b dir="ltr" style="display:block">' + esc(S.d.account || srv.email || '') + '</b></div>' +
+  var b = S.demo ? '<section class="card"><h2>الاشتراك</h2><p class="small muted" style="margin:0">هذه نسخة تجريبية للعرض.</p><div class="btns"><button class="btn sm pri" type="button" data-act="subscribe">اشترك الآن</button><button class="btn sm" type="button" data-act="showLogin">دخول المشتركين</button></div></section>' : '<section class="card"><h2>الاشتراك</h2><div class="kv"><div><span class="muted small">الحساب</span><b dir="ltr" style="display:block">' + esc(S.d.account || srv.email || '') + '</b></div>' +
     '<div><span class="muted small">رمز المشترك</span><b class="num" style="display:block">' + esc(srv.code || window.BASMAT_CODE || '') + '</b></div>' +
     '<div><span class="muted small">الحالة</span><b style="display:block">' + esc(stName) + (L.offline ? ' (آخر حالة معروفة)' : '') + '</b></div>' +
     (L.end ? '<div><span class="muted small">ينتهي في</span><b class="num" style="display:block">' + esc(fmtDate(L.end)) + '</b></div>' : '') + '</div>' +
@@ -1195,7 +1249,7 @@ A.response = function (el) { go('response', { id: el.dataset.id }); };
 A.tab = function (el) { S.tab[el.dataset.k] = el.dataset.v; render(); };
 A.copy = function (el) { copyText(el.dataset.text); };
 A.retryLoad = function () { S.loadErr = null; render(); load().catch(function () {}); };
-A.logout = function () { if (S.token) rpc('logout', [S.token]).catch(function () {}); forgetToken(); S.token = null; S.d = null; S.loadErr = null; render(); };
+A.logout = function () { if (S.token && !S.demo) rpc('logout', [S.token]).catch(function () {}); forgetToken(); S.token = null; S.d = null; S.loadErr = null; S.temp = {}; startDemo(); };
 
 A.level = function (el) {
   var p = S.p, lvl = Number(el.dataset.l);
@@ -1450,6 +1504,20 @@ A.finishSetup = function () {
   });
 };
 A.licenseRefresh = function () { run(call('licenseRefresh'), 'تم تحديث حالة الاشتراك').then(function (l) { S.d.license = l; render(); }); };
+A.subscribe = function () { openSubscribe(); };
+A.showLogin = function () { S.showLogin = true; render(); };
+A.backDemo = function () { S.showLogin = false; if (S.demo && S.d) render(); else startDemo(); };
+function submitSubscribe() {
+  var w = S.temp.sub || {};
+  document.querySelectorAll('[data-sb]').forEach(function (x) { w[x.dataset.sb] = x.value.trim(); });
+  var pl = document.querySelector('input[name="sbplan"]:checked'); if (pl) w.plan = pl.value;
+  S.temp.sub = w;
+  if (!w.name || !w.email || !w.phone || !w.school) { toast('يُرجى إكمال الحقول المطلوبة (*)', true); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w.email)) { toast('البريد الإلكتروني غير صحيح', true); return; }
+  run(window.basmatLicense('requestSubscription', [w])).then(function (r) {
+    S.temp.subDone = { code: r.code, name: w.name, school: w.school, email: w.email }; S.temp.sub = null; render(); window.scrollTo(0, 0);
+  });
+}
 A.setLang = function (el) { if (window.BasmatI18n) window.BasmatI18n.set(el.dataset.v); };
 A.gLinksOpen = function () { S.temp.gLinksOpen = !S.temp.gLinksOpen; render(); };
 A.gLinkForm = function () { S.temp.gLinkForm = !S.temp.gLinkForm; render(); };
@@ -1567,11 +1635,12 @@ document.addEventListener('input', function (ev) {
   if (el.id === 'e_ben' || el.id === 'e_tot') { var rb = document.getElementById('ratioBox'); if (rb) rb.innerHTML = ratioHtml(val('e_ben'), val('e_tot')); }
 });
 document.addEventListener('submit', function (ev) {
+  if (ev.target.dataset.form === 'subscribe') { ev.preventDefault(); submitSubscribe(); return; }
   if (ev.target.dataset.form !== 'login') return;
   ev.preventDefault();
   var pw = document.getElementById('pw').value, em = document.getElementById('em').value.trim().toLowerCase();
   run(window.basmatResolve(em).then(function (r) { window.basmatSetServer(r, em); return rpc('login', [pw]); }))
-    .then(function (r) { S.token = r.token; saveToken(r.token); var t = document.getElementById('toast'); if (t) t.style.display = 'none'; render(); return load(); });
+    .then(function (r) { S.demo = false; S.showLogin = false; S.d = null; S.view = 'home'; S.stack = []; S.p = {}; S.token = r.token; saveToken(r.token); var t = document.getElementById('toast'); if (t) t.style.display = 'none'; render(); return load(); });
 });
 
 /* الأخطاء تظهر للمستخدمة عبر toast داخل run()، فلا داعي لتسجيلها مرة أخرى */
@@ -1579,6 +1648,5 @@ window.addEventListener('unhandledrejection', function (ev) { ev.preventDefault(
 
 /* بدء التشغيل */
 S.token = loadToken();
-render();
-if (S.token) load().catch(function () {});
+if (S.token) { render(); load().catch(function () {}); } else startDemo();
 })();
