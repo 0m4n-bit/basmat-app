@@ -1,4 +1,4 @@
-/* منصة بصمة التميّز 2.1.0 – واجهة المعلم الأول (تطبيق صفحة واحدة، واجهة واحدة لكل المشتركين) */
+/* منصة بصمة التميّز 2.2.0 – واجهة المعلم الأول (تطبيق صفحة واحدة، واجهة واحدة لكل المشتركين) */
 (function () {
 'use strict';
 
@@ -67,7 +67,7 @@ function ic(name, size, color) { return '<svg data-i="' + name + '" width="' + (
 /* ---------- اتصال بالخادم ---------- */
 function rpc(fnName, args) {
   return window.basmatRpc(fnName, args).then(null, function (e) {
-    if (e && e.auth) { forgetToken(); S.token = null; render(); }
+    if (e && e.auth) { forgetToken(); clearCache(); S.token = null; S.d = null; render(); }
     if (e && e.subscribe) { openSubscribe(); e.silent = true; }
     throw e;
   });
@@ -209,7 +209,7 @@ function shell(title, sub, body, opts) {
   return '<div class="shell"><nav class="nav" aria-label="التنقل الرئيسي"><div class="brand"><span class="logo">' + ic('logo', 22, '#fff') + '</span>بصمة التميّز</div>' +
     navBtn('home', 'خريطتي', 'home') + navBtn('teachers', 'المعلمون', 'users') + navBtn('inbox', 'الوارد', 'inbox', nb) + navBtn('more', 'المزيد', 'grid') + '</nav>' +
     '<div class="main"><header class="topbar">' + (root ? '<span class="logo" aria-hidden="true">' + ic('logo', 22, '#fff') + '</span>' : '<button type="button" class="iconbtn" data-act="back" aria-label="رجوع">' + ic('back') + '</button>') +
-    '<div class="t">' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '<h1>' + esc(title) + '</h1></div>' + (opts.right || '') + (S.demo && S.view !== 'subscribe' ? '<button type="button" class="btn sm pri" data-act="subscribe" style="flex:none">اشترك</button>' : '') + '</header>' +
+    '<div class="t">' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '<h1>' + esc(title) + '</h1></div>' + '<span id="staleChip" class="chip" role="status" style="flex:none' + (S.stale ? '' : ';display:none') + '">تحديث…</span>' + (opts.right || '') + (S.demo && S.view !== 'subscribe' ? '<button type="button" class="btn sm pri" data-act="subscribe" style="flex:none">اشترك</button>' : '') + '</header>' +
     '<main class="page">' + (S.demo ? (S.view === 'subscribe' ? '' : demoBanner()) : licenseBanner(S.view === 'home')) + body + '</main></div></div>';
 }
 function isLocked() { return !!(S.d && S.d.license && S.d.license.readOnly); }
@@ -250,13 +250,19 @@ function render() {
 }
 
 function startDemo() {
-  S.demo = true; S.showLogin = false; S.token = null; S.d = null; S.loadErr = null; S.view = 'home'; S.stack = []; S.p = {};
+  S.demo = true; S.showLogin = false; S.token = 'demo'; S.d = null; S.loadErr = null; S.stale = false; S.view = 'home'; S.stack = []; S.p = {};
+  window.BASMAT_API = null; window.BASMAT_CODE = 'DEMO';
+  var useSnap = function () {
+    S.d = prepData(JSON.parse(JSON.stringify(window.BASMAT_DEMO_DATA))); render();
+    /* تسخين خادم النسخة التجريبية في الخلفية (للطباعة وتفاصيل الدرجات) */
+    window.basmatEnsureServer().then(function () { return window.basmatRpc('demoLogin', []); }).catch(function () {});
+  };
+  if (window.BASMAT_DEMO_DATA) { useSnap(); return Promise.resolve(); }
   appEl.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>';
-  return window.basmatLicense('demo', []).then(function (r) {
-    window.BASMAT_API = r.serverUrl; window.BASMAT_CODE = 'DEMO';
-    return window.basmatRpc('demoLogin', []);
-  }).then(function (r) { S.token = r.token; return load(); }).catch(function (e) {
-    S.demo = false; S.token = null; S.d = null; S.demoErr = (e && e.message) || ''; render();
+  return loadScript('demo-data.js?v=2.2.0').then(function () { if (!window.BASMAT_DEMO_DATA) throw new Error('no snapshot'); useSnap(); }).catch(function () {
+    return window.basmatEnsureServer().then(function () { return load(); }).catch(function (e) {
+      S.demo = false; S.token = null; S.d = null; S.demoErr = (e && e.message) || ''; render();
+    });
   });
 }
 function demoBanner() {
@@ -283,12 +289,42 @@ function langSwitch(card) {
   return '<div style="display:flex;justify-content:center" data-notr="1"><button type="button" class="btn sm" data-act="setLang" data-v="' + (en ? 'ar' : 'en') + '" lang="' + (en ? 'ar' : 'en') + '">🌐 ' + (en ? 'العربية' : 'English') + '</button></div>';
 }
 
+function prepData(d) {
+  ['plan', 'cv', 'reviews', 'gradeLinks', 'comps'].forEach(function (k) { d[k] = d[k] || []; });
+  d.settings.subjects = Array.isArray(d.settings.subjects) ? d.settings.subjects : []; d.settings.cycles = Array.isArray(d.settings.cycles) ? d.settings.cycles : [];
+  return d;
+}
+/* آخر نسخة من البيانات في المتصفح: تظهر فوراً عند الفتح التالي ثم تتحدث في الخلفية */
+function cacheKey() { var s = window.basmatServer && window.basmatServer(); return 'basmat_cache_' + ((s && s.code) || 'x'); }
+function saveCache() { if (S.demo || !S.d || !S.token) return; try { var j = JSON.stringify(S.d); if (j.length < 4000000) localStorage.setItem(cacheKey(), j); } catch (e) {} }
+function readCache() { try { return JSON.parse(localStorage.getItem(cacheKey()) || 'null'); } catch (e) { return null; } }
+function clearCache() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('basmat_cache_') === 0) localStorage.removeItem(k); }); } catch (e) {} }
+function editing() { var x = document.activeElement; return !!(x && /^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName) && appEl.contains(x)); }
+/* تحديث هادئ بلا شاشة انتظار */
+function refresh() {
+  S.stale = true;
+  return call('bootstrap').then(function (d) {
+    S.d = prepData(d); S.stale = false; saveCache();
+    if (!editing()) render(); else updStale();
+    licenseCheck();
+  }, function (e) {
+    S.stale = false; updStale();
+    if (e && !e.auth && !e.silent) toast('تعذّر تحديث البيانات – تظهر آخر نسخة محفوظة', true);
+  });
+}
+function updStale() { var x = document.getElementById('staleChip'); if (x) x.style.display = S.stale ? '' : 'none'; }
+/* التحقق من الاشتراك بعد ظهور الصفحة (لا يؤخر الفتح) */
+function licenseCheck() {
+  if (S.demo || !S.d) return;
+  call('licenseState').then(function (l) {
+    if (JSON.stringify(l) === JSON.stringify(S.d.license)) return;
+    S.d.license = l; saveCache(); if (!editing()) render();
+  }, function () {});
+}
 function load() {
   S.loadErr = null;
   return run(call('bootstrap')).then(function (d) {
-    ['plan', 'cv', 'reviews', 'gradeLinks', 'comps'].forEach(function (k) { d[k] = d[k] || []; });
-    d.settings.subjects = Array.isArray(d.settings.subjects) ? d.settings.subjects : []; d.settings.cycles = Array.isArray(d.settings.cycles) ? d.settings.cycles : [];
-    S.d = d; render();
+    S.d = prepData(d); S.stale = false; render(); saveCache(); licenseCheck();
   }, function (e) {
     if (S.token && !S.d) { S.loadErr = (e && e.message) || 'تعذّر الاتصال بالخادم'; render(); }
     throw e;
@@ -1249,7 +1285,7 @@ A.response = function (el) { go('response', { id: el.dataset.id }); };
 A.tab = function (el) { S.tab[el.dataset.k] = el.dataset.v; render(); };
 A.copy = function (el) { copyText(el.dataset.text); };
 A.retryLoad = function () { S.loadErr = null; render(); load().catch(function () {}); };
-A.logout = function () { if (S.token && !S.demo) rpc('logout', [S.token]).catch(function () {}); forgetToken(); S.token = null; S.d = null; S.loadErr = null; S.temp = {}; startDemo(); };
+A.logout = function () { if (S.token && !S.demo) rpc('logout', [S.token]).catch(function () {}); forgetToken(); clearCache(); S.token = null; S.d = null; S.loadErr = null; S.temp = {}; startDemo(); };
 
 A.level = function (el) {
   var p = S.p, lvl = Number(el.dataset.l);
@@ -1648,5 +1684,11 @@ window.addEventListener('unhandledrejection', function (ev) { ev.preventDefault(
 
 /* بدء التشغيل */
 S.token = loadToken();
-if (S.token) { render(); load().catch(function () {}); } else startDemo();
+if (S.token) {
+  var cached = readCache();
+  if (cached && cached.settings) { S.d = prepData(cached); S.stale = true; render(); refresh(); }
+  else { render(); load().catch(function () {}); }
+} else startDemo();
+/* حفظ آخر نسخة عند مغادرة الصفحة */
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveCache(); });
 })();

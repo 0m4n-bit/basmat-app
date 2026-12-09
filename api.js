@@ -72,7 +72,7 @@
   var pending = null;
   function ensure() {
     if (window.BASMAT_API) return Promise.resolve(window.BASMAT_API);
-    var u = qp('u').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    var u = (qp('u') || (window.BASMAT_CODE === 'DEMO' ? 'DEMO' : '')).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     if (u) {
       var k = 'basmat_u_' + u;
       try { var c = JSON.parse(sessionStorage.getItem(k) || 'null'); if (c && c.url) { window.BASMAT_API = c.url; window.BASMAT_CODE = c.code; return Promise.resolve(c.url); } } catch (e) {}
