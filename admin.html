@@ -104,6 +104,7 @@
     var f = function (k, l, n) { return '<button type="button" data-a="filter" data-v="' + k + '" aria-pressed="' + (F.st === k) + '">' + l + (n != null ? ' <span class="num">(' + n + ')</span>' : '') + '</button>'; };
     return '<div class="shell"><div class="main"><header class="topbar"><span class="logo" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--pri-d);color:#fff;font-weight:700">ب</span><div class="t"><span class="sub">بصمة التميّز · الخادم المركزي</span><h1>لوحة التحكم</h1></div>' +
       '<button class="btn sm pri" type="button" data-a="new">+ مشترك جديد</button></header><main class="page">' +
+      (m.newReceipts ? '<a class="note warn" href="#rcpts" style="display:block;text-decoration:none;color:inherit"><b>' + m.newReceipts + ' إيصال دفع جديد</b> بانتظار المراجعة – اضغط للعرض</a>' : '') +
       (m.pending ? '<button type="button" class="note warn" data-a="filter" data-v="pending" style="text-align:start;cursor:pointer;width:100%"><b>' + m.pending + ' طلب اشتراك جديد</b> بانتظار التجهيز – اضغط للعرض</button>' : '') +
       '<div class="kpis"><div class="kpi"><b>' + m.total + '</b><span>كل المشتركين</span></div><div class="kpi" style="background:var(--pri-s)"><b style="color:var(--pri-t)">' + (m.active || 0) + '</b><span>فعّال</span></div>' +
       '<div class="kpi"><b>' + (m.trial || 0) + '</b><span>تجريبي</span></div><div class="kpi warn"><b>' + (m.soon || 0) + '</b><span>ينتهي خلال 7 أيام</span></div>' +
@@ -112,9 +113,11 @@
       '<section class="card"><label class="field">بحث<input id="q" class="in" type="search" placeholder="الاسم، المدرسة، البريد، الهاتف، الرمز" value="' + esc(F.q) + '"></label>' +
       '<div class="filters" role="group" aria-label="تصفية">' + f('all', 'الكل', m.total) + f('pending', 'طلبات جديدة', m.pending || 0) + f('trial', 'تجريبي', m.trial || 0) + f('active', 'فعّال', m.active || 0) + f('soon', 'ينتهي قريباً', m.soon || 0) + f('expired', 'منتهٍ', m.expired || 0) + f('suspended', 'موقوف', m.suspended || 0) + '</div></section>' +
       '<div id="list" style="display:flex;flex-direction:column;gap:10px">' + (list.length ? list.map(subCard).join('') : '<div class="empty card" style="text-align:center;color:var(--muted)">لا يوجد مشتركون' + (m.total ? ' بهذا التصفية' : ' بعد. اضغط «+ مشترك جديد».') + '</div>') + '</div>' +
-      plansCard() + paymentsCard() +
+      receiptsCard() + plansCard() + paymentsCard() +
       '<section class="card"><h2>الإعدادات</h2><p class="small muted" style="margin:0">رابط الخادم المركزي (في config.js):</p><p style="margin:0"><code>' + esc(D.licenseUrl || '') + '</code></p>' +
       '<p class="small muted" style="margin:0">رابط المنصة للمشتركين: <a href="' + esc(SITE) + '" target="_blank" rel="noopener" dir="ltr">' + esc(SITE) + '</a></p>' +
+      '<label class="field">طريقة الدفع (تظهر للمعلم في صفحة الاشتراك وعند التجديد)<textarea id="payInfo" class="in" rows="3" placeholder="مثال: تحويل إلى حساب بنك مسقط رقم … باسم … أو عبر رقم الهاتف …">' + esc(D.payInfo || '') + '</textarea></label>' +
+      '<button class="btn sm" type="button" data-a="savepayinfo">حفظ طريقة الدفع</button>' +
       '<p class="small" style="margin:0">النسخة التجريبية للزوار: <b>' + (D.demoReady ? 'جاهزة ✓' : 'غير مُعدّة') + '</b></p>' +
       '<button class="btn sm" type="button" data-a="setdemo">' + (D.demoReady ? 'إعادة بناء النسخة التجريبية' : 'إنشاء النسخة التجريبية') + '</button>' + (D.demoReady ? '' : '<p class="xs" style="margin:0;color:var(--red)">بدونها تفتح المنصة على صفحة الدخول.</p>') +
       (D.folderUrl ? '<p class="small muted" style="margin:0">بيانات المشتركين: <a href="' + esc(D.folderUrl) + '" target="_blank" rel="noopener">المجلد في Drive</a></p>' : '') +
@@ -123,6 +126,18 @@
       '</main></div></div>' + (M ? modal() : '');
   }
   function durTxt(m) { m = Number(m); return m === 1 ? 'شهر' : m === 12 ? 'سنة' : m + ' أشهر'; }
+  function receiptsCard() {
+    var l = (D.receipts || []).filter(function (r) { return r.status === 'new'; }).concat((D.receipts || []).filter(function (r) { return r.status !== 'new'; }).slice(0, 10));
+    if (!l.length) return '';
+    var stn = { new: ['جديد', 'c-warn'], approved: ['معتمد', 'c-ok'], rejected: ['مرفوض', 'c-red'] };
+    return '<section class="card" id="rcpts"><h2>إيصالات الدفع</h2>' + l.map(function (r) {
+      var sb = byId(r.subId) || {}, st = stn[r.status] || [r.status, 'c-gray'];
+      return '<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(sb.name || sb.email || r.subId) + '</b><span class="chip ' + st[1] + '">' + st[0] + '</span></div>' +
+        '<div class="small muted">' + fmt(r.date) + ' · ' + esc(D.plans[r.plan] || '—') + (r.amount !== '' && r.amount != null ? ' · <b class="num">' + esc(r.amount) + '</b> ر.ع' : '') + (r.notes ? ' · ' + esc(r.notes) : '') + '</div>' +
+        '<div class="btns"><a class="btn sm" target="_blank" rel="noopener" href="' + esc(r.url) + '">عرض الإيصال</a>' +
+        (r.status === 'new' ? '<button class="btn sm pri" type="button" data-a="approverc" data-id="' + esc(r.id) + '">اعتماد وتجديد</button><button class="btn sm" type="button" data-a="rejectrc" data-id="' + esc(r.id) + '">رفض</button>' : '') + '</div></div>';
+    }).join('') + '</section>';
+  }
   function plansCard() {
     var l = D.planList || [];
     return '<section class="card"><h2>الباقات</h2><p class="small muted" style="margin:0">تظهر في صفحة الاشتراك بأسعارها. اترك السعر فارغاً ليظهر «السعر عند التواصل».</p>' +
@@ -163,10 +178,11 @@
       var s2 = byId(M.id);
       b = '<h2>دفعة / تجديد – ' + esc(s2.name || s2.email) + '</h2><p class="small muted" style="margin:0">ينتهي حالياً: <b class="num">' + fmt(s2.end) + '</b>. التمديد يبدأ من تاريخ الانتهاء إن لم يكن قد مضى، وإلا من اليوم.</p>' +
         (function () {
-          var pl = (D.planList || []), cur = pl.filter(function (p) { return p.id === s2.plan; })[0] || pl[0] || { id: '', months: 1, price: '' };
+          var pl = (D.planList || []), want = M.receipt && M.receipt.plan ? M.receipt.plan : s2.plan, cur = pl.filter(function (p) { return p.id === want; })[0] || pl[0] || { id: '', months: 1, price: '' };
           var o = {}; pl.forEach(function (p) { o[p.id] = p.name + ' – ' + (p.price === '' ? 'بدون سعر' : p.price + ' ر.ع') + ' – ' + durTxt(p.months); });
           return (pl.length ? sel('plan', 'الباقة', cur.id, o) : '') +
-            '<div class="grid2">' + inp('months', 'عدد الأشهر', cur.months || 1, 'number', 'min="0" max="36"') + inp('amount', 'المبلغ (ر.ع)', cur.price !== '' && cur.price != null ? cur.price : (s2.price || ''), 'text', 'inputmode="decimal"') + '</div>';
+            '<div class="grid2">' + inp('months', 'عدد الأشهر', cur.months || 1, 'number', 'min="0" max="36"') + inp('amount', 'المبلغ (ر.ع)', M.receipt && M.receipt.amount !== '' && M.receipt.amount != null ? M.receipt.amount : cur.price !== '' && cur.price != null ? cur.price : (s2.price || ''), 'text', 'inputmode="decimal"') + '</div>' +
+            (M.receipt ? '<input type="hidden" data-f="receiptId" value="' + esc(M.receipt.id) + '"><p class="small" style="margin:0"><a href="' + esc(M.receipt.url) + '" target="_blank" rel="noopener">عرض الإيصال المرفق</a></p>' : '');
         })() +
         '<div class="grid2">' + inp('date', 'تاريخ الدفع', new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10), 'date') + sel('method', 'الطريقة', 'تحويل بنكي', { 'تحويل بنكي': 'تحويل بنكي', 'نقداً': 'نقداً', 'ثواني': 'ثواني', 'أخرى': 'أخرى' }) + '</div>' +
         '<label class="field">ملاحظات<input class="in" data-f="notes"></label>' +
@@ -237,6 +253,9 @@
       run(call('changePassword', { old: document.getElementById('op').value, password: n }), 'تم تغيير كلمة المرور').then(function (r) { T = r.token; try { localStorage.setItem('basmat_admin_t', T); } catch (e) {} });
     }
     else if (a === 'reload') load();
+    else if (a === 'savepayinfo') { run(call('setPayInfo', { text: document.getElementById('payInfo').value }), 'تم الحفظ').then(load); }
+    else if (a === 'approverc') { var rc = (D.receipts || []).filter(function (x) { return x.id === id; })[0]; if (rc) { M = { kind: 'pay', id: rc.subId, receipt: rc }; render(); } }
+    else if (a === 'rejectrc') { if (!confirm('رفض هذا الإيصال؟')) return; run(call('setReceipt', { id: id, status: 'rejected' }), 'تم').then(load); }
     else if (a === 'saveplans') {
       var jobs = (D.planList || []).map(function (p) {
         var pr = app.querySelector('[data-pp="' + p.id + '"]'), pm = app.querySelector('[data-pm="' + p.id + '"]'), pv = app.querySelector('[data-pv="' + p.id + '"]');

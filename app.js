@@ -219,11 +219,11 @@ function licenseBanner(home) {
   var link = ' <a href="' + attr(wa) + '" target="_blank" rel="noopener"><b>فريق الدعم <span class="num" dir="ltr">' + esc(contactNo()) + '</span></b></a>';
   if (L.readOnly) {
     var why = L.status === 'unknown' ? 'هذا الحساب غير مفعّل بعد.' : L.status === 'suspended' ? 'الاشتراك موقوف.' : 'انتهى الاشتراك.';
-    return '<div class="note warn" role="alert" style="border-color:#E7B4A3;background:var(--red-s);color:var(--red)"><b>' + why + '</b> المنصة الآن للقراءة والطباعة فقط، وبياناتك محفوظة كما هي.' + link + '</div>';
+    return '<div class="note warn" role="alert" style="border-color:#E7B4A3;background:var(--red-s);color:var(--red)"><b>' + why + '</b> المنصة الآن للقراءة والطباعة فقط، وبياناتك محفوظة كما هي.' + link + ' · <button type="button" class="btn sm" data-act="goReceipt" style="vertical-align:middle">إرسال إيصال الدفع</button></div>';
   }
   if (L.daysLeft === null || L.daysLeft === undefined) return '';
   if (L.status === 'trial' && home) return '<div class="note info">' + (L.daysLeft > 0 ? 'الفترة التجريبية: باقٍ <b class="num">' + L.daysLeft + '</b> يوماً.' : 'الفترة التجريبية تنتهي اليوم.') + link + '</div>';
-  if (L.status !== 'trial' && L.daysLeft <= 7) return '<div class="note warn">ينتهي الاشتراك ' + (L.daysLeft > 0 ? 'خلال <b class="num">' + L.daysLeft + '</b> أيام' : 'اليوم') + '. للتجديد:' + link + '</div>';
+  if (L.daysLeft <= 7) return '<div class="note warn">' + (L.status === 'trial' ? 'تنتهي الفترة التجريبية ' : 'ينتهي الاشتراك ') + (L.daysLeft > 0 ? 'خلال <b class="num">' + L.daysLeft + '</b> أيام' : 'اليوم') + '. للتجديد:' + link + ' · <button type="button" class="btn sm" data-act="goReceipt" style="vertical-align:middle">إرسال إيصال الدفع</button></div>';
   return '';
 }
 function rootOf(v) {
@@ -256,7 +256,7 @@ function startDemo() {
     S.d = prepData(JSON.parse(JSON.stringify(window.BASMAT_DEMO_DATA))); render();
     /* تسخين خادم النسخة التجريبية في الخلفية (للطباعة وتفاصيل الدرجات) */
     window.basmatEnsureServer().then(function () { return window.basmatRpc('demoLogin', []); }).catch(function () {});
-    if (!S.plans) window.basmatLicense('plans', []).then(function (l) { S.plans = l || []; }, function () {});
+    if (!S.plans) window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; }, function () {});
   };
   if (window.BASMAT_DEMO_DATA) { useSnap(); return Promise.resolve(); }
   appEl.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>';
@@ -669,7 +669,7 @@ V.subscribe = function () {
   }
   var inp = function (k, label, type, ph, req, extra) { return '<label class="field"><span>' + label + (req ? ' <span aria-hidden="true" style="color:var(--red)">*</span>' : '') + '</span><input class="in" data-sb="' + k + '" ' + numAttr(type) + ' value="' + attr(w[k] || '') + '" placeholder="' + attr(ph || '') + '"' + (req ? ' required aria-required="true"' : '') + (extra || '') + '></label>'; };
   if (!S.plans) {
-    if (!S.plansLoading) { S.plansLoading = true; window.basmatLicense('plans', []).then(function (l) { S.plans = l || []; S.plansLoading = false; if (S.view === 'subscribe' && !editing()) render(); }, function () { S.plans = []; S.plansLoading = false; if (S.view === 'subscribe') render(); }); }
+    if (!S.plansLoading) { S.plansLoading = true; window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; S.plansLoading = false; if (S.view === 'subscribe' && !editing()) render(); }, function () { S.plans = []; S.plansLoading = false; if (S.view === 'subscribe') render(); }); }
   }
   var plans = (S.plans || []).map(function (p) { return [p.id, p.name, p.price, p.months]; });
   if (plans.length && !plans.some(function (p) { return p[0] === w.plan; })) w.plan = plans[plans.length - 1][0];
@@ -685,6 +685,8 @@ V.subscribe = function () {
     '<label class="field">المجال/المادة<select class="in" data-sb="field"><option value="">اختيار</option>' + (c.FIELD_PRESETS || []).map(function (p) { return '<option' + (p.name === w.field ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '<option' + (w.field === 'أخرى' ? ' selected' : '') + '>أخرى</option></select></label></div>' +
     '<fieldset class="field" style="border:0;padding:0;margin:0"><legend style="margin-bottom:6px">الباقة المفضلة</legend><div class="chips" style="gap:8px">' +
     (S.plans ? (plans.length ? plans.map(function (p) { return '<label class="check" style="flex:1;min-width:140px;align-items:flex-start"><input type="radio" name="sbplan" value="' + attr(p[0]) + '"' + (w.plan === p[0] ? ' checked' : '') + '><span><b>' + esc(p[1]) + '</b><br><span class="small">' + (p[2] === '' || p[2] == null ? 'السعر عند التواصل' : '<b class="num">' + esc(p[2]) + '</b> ر.ع') + ' · ' + esc(dur(p[3])) + '</span></span></label>'; }).join('') : '<p class="small muted" style="margin:0">تُرسل لك الباقات المتاحة عبر واتساب.</p>') : '<p class="small muted" style="margin:0">جارٍ تحميل الباقات…</p>') + '</div></fieldset>' +
+    payBox() +
+    '<label class="field">إرفاق إيصال التحويل (اختياري)<input id="sb_receipt" class="in" type="file" accept="image/*,application/pdf"></label><p class="xs muted" style="margin:-4px 0 0">يمكنك إرساله الآن أو لاحقاً من داخل منصتك (الإعدادات ← الاشتراك).</p>' +
     '<label class="field">ملاحظات (اختياري)<textarea class="in" rows="2" data-sb="notes">' + esc(w.notes || '') + '</textarea></label>' +
     '<div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"><input type="text" data-sb="website" tabindex="-1" autocomplete="off"></div>' +
     '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تبدأ بتجربة مجانية 14 يوماً، وتصلك طريقة الدفع عبر واتساب. للاستفسار: فريق الدعم ' + esc(contactNo()) + '</p></form>';
@@ -1241,7 +1243,7 @@ V.settings = function () {
     '<div><span class="muted small">رمز المشترك</span><b class="num" style="display:block">' + esc(srv.code || window.BASMAT_CODE || '') + '</b></div>' +
     '<div><span class="muted small">الحالة</span><b style="display:block">' + esc(stName) + (L.offline ? ' (آخر حالة معروفة)' : '') + '</b></div>' +
     (L.end ? '<div><span class="muted small">ينتهي في</span><b class="num" style="display:block">' + esc(fmtDate(L.end)) + '</b></div>' : '') + '</div>' +
-    '<div class="btns"><button class="btn sm" type="button" data-act="licenseRefresh">تحديث الحالة</button><a class="btn sm" target="_blank" rel="noopener" href="' + attr('https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent('السلام عليكم، بخصوص اشتراك منصة بصمة التميّز (' + (S.d.account || '') + ')')) + '">فريق الدعم ' + esc(contactNo()) + '</a></div></section>' +
+    '<div class="btns"><button class="btn sm" type="button" data-act="licenseRefresh">تحديث الحالة</button><a class="btn sm" target="_blank" rel="noopener" href="' + attr('https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent('السلام عليكم، بخصوص اشتراك منصة بصمة التميّز (' + (S.d.account || '') + ')')) + '">فريق الدعم ' + esc(contactNo()) + '</a></div>' + receiptBox() + '</section>' +
     '<section class="card"><h2>المدرسة</h2>' + inp('schoolName', 'اسم المدرسة') + '<div class="grid2"><label class="field">المحافظة<select class="in" data-sk="governorate"><option value=""></option>' + (C().GOVERNORATES || []).map(function (g) { return '<option' + (g === s.governorate ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></label>' + inp('wilayat', 'الولاية') + '</div>' + inp('fieldName', 'المجال/المادة') +
     '<label class="field">المواد (تفصل بينها فاصلة)<input class="in" data-sk="subjects" value="' + attr((s.subjects || []).join('، ')) + '"></label></section>' +
     '<section class="card"><h2>بيانات المعلم الأول</h2>' + inp('seniorName', 'الاسم') + '<div class="grid2">' + inp('seniorFileNo', 'رقم الملف') + inp('seniorPhone', 'رقم الهاتف', 'tel') + '</div>' + inp('seniorQualification', 'المؤهل العلمي') + '<div class="grid2">' + inp('seniorQualDate', 'تاريخه') + inp('seniorQualPlace', 'مكان الحصول عليه') + '</div><div class="grid2">' + inp('seniorHireDate', 'تاريخ التعيين كمعلم') + inp('seniorSeniorDate', 'تاريخ التعيين كمعلم أول') + '</div>' + inp('seniorEmail', 'البريد الإلكتروني', 'email') + '</section>' +
@@ -1547,8 +1549,29 @@ A.finishSetup = function () {
 };
 A.licenseRefresh = function () { run(call('licenseRefresh'), 'تم تحديث حالة الاشتراك').then(function (l) { S.d.license = l; render(); }); };
 A.subscribe = function () { openSubscribe(); };
+A.sendReceipt = function () {
+  var f = pickedFile('rc_file'); if (!f) { toast('يُرجى اختيار صورة الإيصال أو ملف PDF', true); return; }
+  var pl = document.getElementById('rc_plan'), nt = document.getElementById('rc_notes');
+  run(readFile(f).then(function (x) { return call('sendReceipt', { file: { name: x.name, mime: x.mime, data: x.data }, plan: pl ? pl.value : '', notes: nt ? nt.value.trim() : '' }); }), 'تم إرسال الإيصال، وسيُجدَّد اشتراكك بعد المراجعة')
+    .then(function (r) { S.myReceipts = r.receipts || []; render(); });
+};
+A.goReceipt = function () { go('settings'); setTimeout(function () { var x = document.getElementById('receipt'); if (x) x.scrollIntoView({ block: 'start' }); }, 60); };
 A.showLogin = function () { S.showLogin = true; render(); };
 A.backDemo = function () { S.showLogin = false; if (S.demo && S.d) render(); else startDemo(); };
+function receiptBox() {
+  if (!S.plans && !S.plansLoading) { S.plansLoading = true; window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; S.plansLoading = false; if (S.view === 'settings' && !editing()) render(); }, function () { S.plansLoading = false; }); }
+  if (!S.myReceipts && !S.rcLoading) { S.rcLoading = true; call('myReceipts').then(function (l) { S.myReceipts = l || []; S.rcLoading = false; if (S.view === 'settings' && !editing()) render(); }, function () { S.rcLoading = false; S.myReceipts = []; }); }
+  var cur = (S.d.license && S.d.license.plan) || '', pl = S.plans || [];
+  var stName = { new: 'قيد المراجعة', approved: 'معتمد ✓', rejected: 'مرفوض' };
+  return '<div id="receipt" style="border-top:1px solid var(--line);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:8px"><h3 style="font-size:15px;margin:0">تجديد الاشتراك – إرسال إيصال الدفع</h3>' + payBox() +
+    (pl.length ? '<label class="field">الباقة<select id="rc_plan" class="in">' + pl.map(function (p) { return '<option value="' + attr(p.id) + '"' + (p.id === cur ? ' selected' : '') + '>' + esc(p.name) + (p.price !== '' && p.price != null ? ' – ' + esc(p.price) + ' ر.ع' : '') + '</option>'; }).join('') + '</select></label>' : '') +
+    '<label class="field">صورة الإيصال أو PDF<input id="rc_file" class="in" type="file" accept="image/*,application/pdf"></label>' +
+    '<label class="field">ملاحظات (اختياري)<input id="rc_notes" class="in"></label>' +
+    '<button class="btn pri" type="button" data-act="sendReceipt">إرسال الإيصال</button>' +
+    ((S.myReceipts || []).length ? '<div class="small">' + S.myReceipts.map(function (r) { return '<div class="row" style="cursor:default;min-height:36px;padding:4px 0"><span class="grow">إيصال <span class="num">' + esc(fmtDate(r.date)) + '</span></span><span class="chip ' + (r.status === 'approved' ? 'c-ok' : r.status === 'rejected' ? 'c-red' : 'c-warn') + '">' + esc(stName[r.status] || r.status) + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
+}
+function payBox() { return S.payInfo ? '<div class="note info" style="white-space:pre-line"><b>طريقة الدفع</b>\n' + esc(S.payInfo) + '</div>' : ''; }
+function pickedFile(id) { var x = document.getElementById(id); return x && x.files && x.files[0] ? x.files[0] : null; }
 function submitSubscribe() {
   var w = S.temp.sub || {};
   document.querySelectorAll('[data-sb]').forEach(function (x) { w[x.dataset.sb] = x.value.trim(); });
@@ -1556,7 +1579,12 @@ function submitSubscribe() {
   S.temp.sub = w;
   if (!w.name || !w.email || !w.phone || !w.school) { toast('يُرجى إكمال الحقول المطلوبة (*)', true); return; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w.email)) { toast('البريد الإلكتروني غير صحيح', true); return; }
-  run(window.basmatLicense('requestSubscription', [w])).then(function (r) {
+  var rf = pickedFile('sb_receipt');
+  run((rf ? readFile(rf) : Promise.resolve(null)).then(function (f) {
+    var payload = {}; for (var k in w) payload[k] = w[k];
+    if (f) payload.receipt = { name: f.name, mime: f.mime, data: f.data };
+    return window.basmatLicense('requestSubscription', [payload]);
+  })).then(function (r) {
     S.temp.subDone = { code: r.code, name: w.name, school: w.school, email: w.email }; S.temp.sub = null; render(); window.scrollTo(0, 0);
   });
 }
