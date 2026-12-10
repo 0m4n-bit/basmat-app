@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#155E75">
 <meta name="robots" content="noindex, nofollow">
-<title>لوحة تحكم WEBORA – بصمة التميّز</title>
+<title>لوحة التحكم – بصمة التميّز</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -65,7 +65,7 @@
 
   /* ---------------- الواجهات ---------------- */
   function loginView() {
-    return '<div class="login"><form class="box" id="lf"><div style="display:flex;align-items:center;gap:12px"><span class="logo" style="width:52px;height:52px;border-radius:15px;display:inline-flex;align-items:center;justify-content:center;background:var(--pri-d);color:#fff;font-weight:700">W</span><div><h1 style="font-size:21px">لوحة تحكم WEBORA</h1><p class="muted small">مشتركو منصة بصمة التميّز</p></div></div>' +
+    return '<div class="login"><form class="box" id="lf"><div style="display:flex;align-items:center;gap:12px"><span class="logo" style="width:52px;height:52px;border-radius:15px;display:inline-flex;align-items:center;justify-content:center;background:var(--pri-d);color:#fff;font-weight:700">ب</span><div><h1 style="font-size:21px">لوحة التحكم</h1><p class="muted small">مشتركو منصة بصمة التميّز</p></div></div>' +
       '<div class="card"><label class="field">كلمة مرور اللوحة<input id="apw" class="in" type="password" autocomplete="current-password" required></label><button class="btn pri block" type="submit">دخول</button></div></form></div>';
   }
   function filtered() {
@@ -102,7 +102,7 @@
   function mainView() {
     var m = D.summary, list = filtered();
     var f = function (k, l, n) { return '<button type="button" data-a="filter" data-v="' + k + '" aria-pressed="' + (F.st === k) + '">' + l + (n != null ? ' <span class="num">(' + n + ')</span>' : '') + '</button>'; };
-    return '<div class="shell"><div class="main"><header class="topbar"><span class="logo" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--pri-d);color:#fff;font-weight:700">W</span><div class="t"><span class="sub">بصمة التميّز · الخادم المركزي</span><h1>لوحة تحكم WEBORA</h1></div>' +
+    return '<div class="shell"><div class="main"><header class="topbar"><span class="logo" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--pri-d);color:#fff;font-weight:700">ب</span><div class="t"><span class="sub">بصمة التميّز · الخادم المركزي</span><h1>لوحة التحكم</h1></div>' +
       '<button class="btn sm pri" type="button" data-a="new">+ مشترك جديد</button></header><main class="page">' +
       (m.pending ? '<button type="button" class="note warn" data-a="filter" data-v="pending" style="text-align:start;cursor:pointer;width:100%"><b>' + m.pending + ' طلب اشتراك جديد</b> بانتظار التجهيز – اضغط للعرض</button>' : '') +
       '<div class="kpis"><div class="kpi"><b>' + m.total + '</b><span>كل المشتركين</span></div><div class="kpi" style="background:var(--pri-s)"><b style="color:var(--pri-t)">' + (m.active || 0) + '</b><span>فعّال</span></div>' +
@@ -166,7 +166,7 @@
   function welcomeText(s, pw) {
     return 'السلام عليكم ' + (s.name || '') + '،\nأهلاً بك في منصة بصمة التميّز 🌟\n\nرابط المنصة: ' + SITE + '\nالبريد: ' + s.email + '\nكلمة المرور المؤقتة: ' + (pw || '…… (اضغط «كلمة مرور جديدة»)') + '\n\n' +
       'عند أول دخول ستظهر خطوات إعداد سريعة (المدرسة، المجال، الفريق). يُرجى تغيير كلمة المرور من الإعدادات.\n' +
-      (s.state && s.state.status === 'trial' ? 'الفترة التجريبية حتى ' + fmt(s.end) + '.\n' : '') + '\nللدعم: WEBORA 97464626';
+      (s.state && s.state.status === 'trial' ? 'الفترة التجريبية حتى ' + fmt(s.end) + '.\n' : '') + '\nفريق الدعم: 97464626';
   }
   function render() {
     if (!T) { app.innerHTML = loginView(); var p = document.getElementById('apw'); if (p) p.focus(); return; }

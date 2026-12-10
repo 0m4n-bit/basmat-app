@@ -216,7 +216,7 @@ function isLocked() { return !!(S.d && S.d.license && S.d.license.readOnly); }
 function licenseBanner(home) {
   var L = S.d && S.d.license; if (!L) return '';
   var wa = 'https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent('السلام عليكم، أرغب بتجديد اشتراك منصة بصمة التميّز (' + (S.d.account || '') + ')');
-  var link = ' <a href="' + attr(wa) + '" target="_blank" rel="noopener"><b>تواصل مع WEBORA ' + esc(contactNo()) + '</b></a>';
+  var link = ' <a href="' + attr(wa) + '" target="_blank" rel="noopener"><b>فريق الدعم <span class="num" dir="ltr">' + esc(contactNo()) + '</span></b></a>';
   if (L.readOnly) {
     var why = L.status === 'unknown' ? 'هذا الحساب غير مفعّل بعد.' : L.status === 'suspended' ? 'الاشتراك موقوف.' : 'انتهى الاشتراك.';
     return '<div class="note warn" role="alert" style="border-color:#E7B4A3;background:var(--red-s);color:var(--red)"><b>' + why + '</b> المنصة الآن للقراءة والطباعة فقط، وبياناتك محفوظة كما هي.' + link + '</div>';
@@ -276,7 +276,7 @@ function loginView() {
     '<label class="field">كلمة المرور<input id="pw" class="in" type="password" autocomplete="current-password" required></label><button class="btn pri block" type="submit">دخول</button></div>' +
     (S.demoErr === undefined || S.showLogin ? '<button class="btn block" type="button" data-act="backDemo">تصفّح المنصة بدون حساب</button>' : '') +
     '<p class="muted xs" style="text-align:center">«أوثّق ممارستي، أقيس أثرها، وأقود التغيير.»</p>' +
-    '<p class="muted xs" style="text-align:center">للاشتراك أو استعادة كلمة المرور: <a href="' + attr(waUrl('السلام عليكم، أرغب بالاستفسار عن منصة بصمة التميّز').replace('send?', 'send?phone=968' + contactNo() + '&')) + '" target="_blank" rel="noopener">WEBORA ' + esc(contactNo()) + '</a></p>' + langSwitch() + '</form></div>';
+    '<p class="muted xs" style="text-align:center">للاشتراك أو استعادة كلمة المرور: <a href="' + attr(waUrl('السلام عليكم، أرغب بالاستفسار عن منصة بصمة التميّز').replace('send?', 'send?phone=968' + contactNo() + '&')) + '" target="_blank" rel="noopener">فريق الدعم <span class="num" dir="ltr">' + esc(contactNo()) + '</span></a></p>' + langSwitch() + '</form></div>';
 }
 function contactNo() { return String(window.BASMAT_CONTACT || '97464626'); }
 /* v1.7 (التجريبية فقط): زر تبديل اللغة – يظهر فقط إن كان config.js يفعّله */
@@ -650,7 +650,7 @@ V.more = function () {
   var items = [['forms', 'النماذج والروابط', 'link'], ['visits', 'الزيارات الصفية', 'eye'], ['grades', 'تحليل النتائج', 'chart'], ['register', 'سجل المعلم الأول', 'book'], ['plan', 'خطة المادة', 'target'], ['cv', 'المشاركات والمساهمات', 'award'], ['comps', 'المسابقات', 'trophy'], ['meetings', 'الاجتماعات', 'meet'], ['followups', 'المتابعة الشهرية', 'check'], ['profdev', 'الإنماء المهني', 'cap'], ['settings', 'الإعدادات', 'gear']];
   var b = '<section class="card flush">' + items.map(function (x) { return '<button type="button" class="row" data-act="go" data-v="' + x[0] + '"><span class="avatar" style="background:var(--pri-s);border-radius:12px">' + ic(x[2], 20, 'var(--pri)') + '</span><span class="grow"><span class="ttl">' + x[1] + '</span></span>' + ic('chev', 18) + '</button>'; }).join('') + '</section>';
   if (S.demo) b = '<section class="card" style="display:flex;flex-direction:column;gap:8px"><h2>منصتك الخاصة</h2><p class="small muted" style="margin:0">كل ما تراه هنا جاهز لمدرستك بعد الاشتراك، مع تجربة مجانية 14 يوماً.</p><button class="btn pri block" type="button" data-act="subscribe">اشترك الآن</button><button class="btn block" type="button" data-act="showLogin">دخول المشتركين</button></section>' + b;
-  b += '<p class="xs muted" style="text-align:center">بصمة التميّز ' + esc(C().APP_VERSION) + ' · WEBORA</p>';
+  b += '<p class="xs muted" style="text-align:center">بصمة التميّز ' + esc(C().APP_VERSION) + '</p>';
   return shell('المزيد', S.d.settings.currentYear, b);
 };
 
@@ -662,17 +662,17 @@ V.subscribe = function () {
     return shell('تم استلام طلبك', 'منصة بصمة التميّز', '<section class="card" style="text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center">' +
       '<span class="logo" style="width:56px;height:56px;border-radius:50%;background:var(--pri-s);color:var(--pri)">' + ic('check', 30, 'var(--pri)') + '</span>' +
       '<h2 style="margin:0">شكراً، وصلنا طلبك ✓</h2><p class="small" style="margin:0">رقم الطلب: <b class="num">' + esc(done.code) + '</b></p>' +
-      '<p class="small muted" style="margin:0">سيجهّز فريق WEBORA منصتك الخاصة في حساب Google الذي كتبته، ثم نرسل لك رابط الدخول وكلمة المرور عبر واتساب. تبدأ بعدها التجربة المجانية 14 يوماً.</p>' +
+      '<p class="small muted" style="margin:0">سيفعّل فريق منصة بصمة التميّز حسابك قريباً، ثم نرسل لك رابط الدخول وكلمة المرور عبر واتساب. تبدأ بعدها التجربة المجانية 14 يوماً.</p>' +
       '<a class="btn pri block" target="_blank" rel="noopener" href="' + attr('https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent(msg)) + '">إرسال تأكيد عبر واتساب (أسرع)</a>' +
       '<button class="btn block" type="button" data-act="nav" data-v="home">العودة للنسخة التجريبية</button></section>');
   }
   var inp = function (k, label, type, ph, req, extra) { return '<label class="field"><span>' + label + (req ? ' <span aria-hidden="true" style="color:var(--red)">*</span>' : '') + '</span><input class="in" data-sb="' + k + '" ' + numAttr(type) + ' value="' + attr(w[k] || '') + '" placeholder="' + attr(ph || '') + '"' + (req ? ' required aria-required="true"' : '') + (extra || '') + '></label>'; };
   var plans = [['monthly', 'شهري'], ['term', 'فصلي'], ['yearly', 'سنوي (الأوفر)'], ['school', 'ترخيص مدرسة']];
   var b = '<section class="hero"><span class="lbl">منصتك الخاصة</span><h2 style="margin:4px 0 6px;color:#fff">ابدأ ملفك كمعلم أول بكل سهولة</h2>' +
-    '<ul class="small" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>تجربة مجانية 14 يوماً</li><li>بياناتك محفوظة في حسابك على Google</li><li>كل الاستمارات والسجلات والطباعة جاهزة كما رأيتها</li><li>إعداد سريع بخطوات بسيطة ودعم عبر واتساب</li></ul></section>' +
+    '<ul class="small" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>تجربة مجانية 14 يوماً</li><li>بياناتك محفوظة وآمنة، وملفاتك متاحة لك في Google Drive</li><li>كل الاستمارات والسجلات والطباعة جاهزة كما رأيتها</li><li>إعداد سريع بخطوات بسيطة ودعم عبر واتساب</li></ul></section>' +
     '<form class="card" data-form="subscribe" novalidate><h2>طلب اشتراك</h2>' +
     inp('name', 'الاسم الكامل', 'text', '', true, ' autocomplete="name"') +
-    inp('email', 'بريد Google (Gmail)', 'email', 'name@gmail.com', true, ' dir="ltr" autocomplete="email"') + '<p class="xs muted" style="margin:-4px 0 0">تُحفظ بيانات منصتك في حساب Google هذا.</p>' +
+    inp('email', 'البريد الإلكتروني (يُفضّل Gmail)', 'email', 'name@gmail.com', true, ' dir="ltr" autocomplete="email"') + '<p class="xs muted" style="margin:-4px 0 0">تدخل به إلى المنصة، ويُشارك معه مجلد ملفاتك في Google Drive.</p>' +
     inp('phone', 'رقم الهاتف (واتساب)', 'tel', '9XXXXXXX', true, ' autocomplete="tel"') +
     inp('school', 'اسم المدرسة', 'text', '', true) +
     '<div class="grid2"><label class="field">المحافظة<select class="in" data-sb="governorate"><option value="">اختيار</option>' + (c.GOVERNORATES || []).map(function (g) { return '<option' + (g === w.governorate ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></label>' +
@@ -681,7 +681,7 @@ V.subscribe = function () {
     plans.map(function (p) { return '<label class="check" style="flex:1;min-width:120px"><input type="radio" name="sbplan" value="' + p[0] + '"' + (w.plan === p[0] ? ' checked' : '') + '><span>' + p[1] + '</span></label>'; }).join('') + '</div></fieldset>' +
     '<label class="field">ملاحظات (اختياري)<textarea class="in" rows="2" data-sb="notes">' + esc(w.notes || '') + '</textarea></label>' +
     '<div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"><input type="text" data-sb="website" tabindex="-1" autocomplete="off"></div>' +
-    '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تصلك تفاصيل الأسعار وطريقة الدفع عبر واتساب. للاستفسار: WEBORA ' + esc(contactNo()) + '</p></form>';
+    '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تصلك تفاصيل الأسعار وطريقة الدفع عبر واتساب. للاستفسار: فريق الدعم ' + esc(contactNo()) + '</p></form>';
   return shell('الاشتراك', 'منصة بصمة التميّز', b);
 };
 
@@ -1235,7 +1235,7 @@ V.settings = function () {
     '<div><span class="muted small">رمز المشترك</span><b class="num" style="display:block">' + esc(srv.code || window.BASMAT_CODE || '') + '</b></div>' +
     '<div><span class="muted small">الحالة</span><b style="display:block">' + esc(stName) + (L.offline ? ' (آخر حالة معروفة)' : '') + '</b></div>' +
     (L.end ? '<div><span class="muted small">ينتهي في</span><b class="num" style="display:block">' + esc(fmtDate(L.end)) + '</b></div>' : '') + '</div>' +
-    '<div class="btns"><button class="btn sm" type="button" data-act="licenseRefresh">تحديث الحالة</button><a class="btn sm" target="_blank" rel="noopener" href="' + attr('https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent('السلام عليكم، بخصوص اشتراك منصة بصمة التميّز (' + (S.d.account || '') + ')')) + '">تواصل مع WEBORA</a></div></section>' +
+    '<div class="btns"><button class="btn sm" type="button" data-act="licenseRefresh">تحديث الحالة</button><a class="btn sm" target="_blank" rel="noopener" href="' + attr('https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent('السلام عليكم، بخصوص اشتراك منصة بصمة التميّز (' + (S.d.account || '') + ')')) + '">فريق الدعم ' + esc(contactNo()) + '</a></div></section>' +
     '<section class="card"><h2>المدرسة</h2>' + inp('schoolName', 'اسم المدرسة') + '<div class="grid2"><label class="field">المحافظة<select class="in" data-sk="governorate"><option value=""></option>' + (C().GOVERNORATES || []).map(function (g) { return '<option' + (g === s.governorate ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></label>' + inp('wilayat', 'الولاية') + '</div>' + inp('fieldName', 'المجال/المادة') +
     '<label class="field">المواد (تفصل بينها فاصلة)<input class="in" data-sk="subjects" value="' + attr((s.subjects || []).join('، ')) + '"></label></section>' +
     '<section class="card"><h2>بيانات المعلم الأول</h2>' + inp('seniorName', 'الاسم') + '<div class="grid2">' + inp('seniorFileNo', 'رقم الملف') + inp('seniorPhone', 'رقم الهاتف', 'tel') + '</div>' + inp('seniorQualification', 'المؤهل العلمي') + '<div class="grid2">' + inp('seniorQualDate', 'تاريخه') + inp('seniorQualPlace', 'مكان الحصول عليه') + '</div><div class="grid2">' + inp('seniorHireDate', 'تاريخ التعيين كمعلم') + inp('seniorSeniorDate', 'تاريخ التعيين كمعلم أول') + '</div>' + inp('seniorEmail', 'البريد الإلكتروني', 'email') + '</section>' +
