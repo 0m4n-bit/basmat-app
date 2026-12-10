@@ -1,4 +1,4 @@
-/* منصة بصمة التميّز – الاتصال بالخوادم عبر fetch.
+/* منصة بصمة التميّز 3.0 – الاتصال بالخادم المركزي عبر fetch (كل طلب يحمل رمز المشترك t).
  * واجهة واحدة لكل المشتركين: خادم كل مشترك (Apps Script في حسابه) يُعرف من خادم التراخيص (WEBORA):
  * - في المنصة: بالبريد عند الدخول، ويُحفظ في المتصفح.
  * - في الروابط العامة (النماذج، التوقيع، رفع الدرجات): بالمعامل u=رمز المشترك. */
@@ -9,7 +9,7 @@
   function save(x) { try { localStorage.setItem(LS_SRV, JSON.stringify(x)); } catch (e) {} }
   function qp(n) { var m = new RegExp('[?&]' + n + '=([^&#]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
 
-  function post(url, fn, args) {
+  function post(url, fn, args, t) {
     var ctrl = window.AbortController ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 90000) : null;
     return fetch(url, {
@@ -17,7 +17,7 @@
       method: 'POST',
       // text/plain يجعل الطلب "بسيطاً" فلا يحتاج Apps Script إلى دعم CORS preflight
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ fn: fn, args: args || [] }),
+      body: JSON.stringify(t ? { fn: fn, args: args || [], t: t } : { fn: fn, args: args || [] }),
       redirect: 'follow',
       credentials: 'omit'
     }).then(function (r) {
@@ -71,20 +71,15 @@
   /* ---------- خادم المشترك ---------- */
   var pending = null;
   function ensure() {
-    if (window.BASMAT_API) return Promise.resolve(window.BASMAT_API);
+    if (window.BASMAT_API && window.BASMAT_CODE) return Promise.resolve(window.BASMAT_API);
     var u = (qp('u') || (window.BASMAT_CODE === 'DEMO' ? 'DEMO' : '')).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     if (u) {
-      var k = 'basmat_u_' + u;
-      try { var c = JSON.parse(sessionStorage.getItem(k) || 'null'); if (c && c.url) { window.BASMAT_API = c.url; window.BASMAT_CODE = c.code; return Promise.resolve(c.url); } } catch (e) {}
-      pending = pending || window.basmatResolve(u).then(function (r) {
-        try { sessionStorage.setItem(k, JSON.stringify({ url: r.serverUrl, code: r.code })); } catch (e) {}
-        window.BASMAT_API = r.serverUrl; window.BASMAT_CODE = r.code;
-        return r.serverUrl;
-      }, function (e) { pending = null; throw e; });
-      return pending;
+      /* خادم واحد لكل المشتركين: الرابط العام يحمل رمز المشترك فقط، بلا طلب إضافي */
+      window.BASMAT_API = licenseUrl(); window.BASMAT_CODE = u;
+      return Promise.resolve(window.BASMAT_API);
     }
     var s = store();
-    if (s && s.url) { window.BASMAT_API = s.url; window.BASMAT_CODE = s.code; return Promise.resolve(s.url); }
+    if (s && s.code) { window.BASMAT_API = licenseUrl(); window.BASMAT_CODE = s.code; return Promise.resolve(window.BASMAT_API); }
     return Promise.reject(new Error('الرابط ناقص. يُرجى فتح المنصة من صفحة الدخول.'));
   }
   window.basmatEnsureServer = ensure;
@@ -95,7 +90,7 @@
     var p = args && args[1];
     var retry = SAFE[fn] || (fn === 'publicSubmit' && p && p.cid);
     return ensure().then(function (url) {
-      var once = function () { return post(url, fn, args); };
+      var once = function () { return post(url, fn, args, window.BASMAT_CODE || ''); };
       return retry ? withRetry(once, 3, 1500) : once();
     }).then(unwrap);
   };

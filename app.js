@@ -1,4 +1,4 @@
-/* منصة بصمة التميّز 2.2.0 – واجهة المعلم الأول (تطبيق صفحة واحدة، واجهة واحدة لكل المشتركين) */
+/* منصة بصمة التميّز 3.0.0 – واجهة المعلم الأول (تطبيق صفحة واحدة، واجهة واحدة لكل المشتركين) */
 (function () {
 'use strict';
 
@@ -259,7 +259,7 @@ function startDemo() {
   };
   if (window.BASMAT_DEMO_DATA) { useSnap(); return Promise.resolve(); }
   appEl.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>';
-  return loadScript('demo-data.js?v=2.2.0').then(function () { if (!window.BASMAT_DEMO_DATA) throw new Error('no snapshot'); useSnap(); }).catch(function () {
+  return loadScript('demo-data.js?v=3.0.0').then(function () { if (!window.BASMAT_DEMO_DATA) throw new Error('no snapshot'); useSnap(); }).catch(function () {
     return window.basmatEnsureServer().then(function () { return load(); }).catch(function (e) {
       S.demo = false; S.token = null; S.d = null; S.demoErr = (e && e.message) || ''; render();
     });
@@ -1049,7 +1049,7 @@ function gradeLinksHtml() {
   }).join('');
   if (many) b += '<button class="btn sm" type="button" data-act="gLinksOpen">' + (open ? 'إخفاء القائمة' : 'عرض كل الملفات (' + links.length + ')') + '</button>';
   if (S.temp.gLinkForm) {
-    b += '<label class="field">رابط ملف سجل الدرجات في Google Drive<input id="gl_url" class="in" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/…"></label>' +
+    b += '<label class="field">رابط ملف سجل الدرجات في Google Drive<input id="gl_url" class="in" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/…"></label><p class="xs muted" style="margin:-4px 0 0">يُرجى أن يكون الملف مشاركاً: «أي شخص لديه الرابط – عارض».</p>' +
       '<label class="field">المعلم/ة<select id="gl_t" class="in"><option value="">اختيار…</option>' + activeTeachers().map(function (t) { return '<option value="' + t.id + '">' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
       '<div class="grid2"><label class="field">المادة<select id="gl_s" class="in">' + subjOpts('', 'من الملف') + '</select></label><label class="field">الفترة<input id="gl_p" class="in" placeholder="مثال: الفصل الأول"></label></div>' +
       '<div class="btns"><button class="btn pri" type="button" data-act="linkGrades">ربط وتحليل</button><button class="btn" type="button" data-act="gLinkForm">إلغاء</button></div>';
