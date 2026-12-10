@@ -112,7 +112,7 @@
       '<section class="card"><label class="field">بحث<input id="q" class="in" type="search" placeholder="الاسم، المدرسة، البريد، الهاتف، الرمز" value="' + esc(F.q) + '"></label>' +
       '<div class="filters" role="group" aria-label="تصفية">' + f('all', 'الكل', m.total) + f('pending', 'طلبات جديدة', m.pending || 0) + f('trial', 'تجريبي', m.trial || 0) + f('active', 'فعّال', m.active || 0) + f('soon', 'ينتهي قريباً', m.soon || 0) + f('expired', 'منتهٍ', m.expired || 0) + f('suspended', 'موقوف', m.suspended || 0) + '</div></section>' +
       '<div id="list" style="display:flex;flex-direction:column;gap:10px">' + (list.length ? list.map(subCard).join('') : '<div class="empty card" style="text-align:center;color:var(--muted)">لا يوجد مشتركون' + (m.total ? ' بهذا التصفية' : ' بعد. اضغط «+ مشترك جديد».') + '</div>') + '</div>' +
-      paymentsCard() +
+      plansCard() + paymentsCard() +
       '<section class="card"><h2>الإعدادات</h2><p class="small muted" style="margin:0">رابط الخادم المركزي (في config.js):</p><p style="margin:0"><code>' + esc(D.licenseUrl || '') + '</code></p>' +
       '<p class="small muted" style="margin:0">رابط المنصة للمشتركين: <a href="' + esc(SITE) + '" target="_blank" rel="noopener" dir="ltr">' + esc(SITE) + '</a></p>' +
       '<p class="small" style="margin:0">النسخة التجريبية للزوار: <b>' + (D.demoReady ? 'جاهزة ✓' : 'غير مُعدّة') + '</b></p>' +
@@ -121,6 +121,17 @@
       '<details><summary class="small" style="cursor:pointer">تغيير كلمة مرور اللوحة</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><label class="field">الحالية<input id="op" class="in" type="password" autocomplete="current-password"></label><label class="field">الجديدة (8 أحرف على الأقل)<input id="np" class="in" type="password" autocomplete="new-password"></label><button class="btn" type="button" data-a="chpw">تغيير</button></div></details>' +
       '<div class="btns"><button class="btn sm" type="button" data-a="reload">تحديث</button><button class="btn sm" type="button" data-a="logout">تسجيل الخروج</button></div><p class="xs muted" style="margin:0">الخادم المركزي ' + esc(D.version) + '</p></section>' +
       '</main></div></div>' + (M ? modal() : '');
+  }
+  function durTxt(m) { m = Number(m); return m === 1 ? 'شهر' : m === 12 ? 'سنة' : m + ' أشهر'; }
+  function plansCard() {
+    var l = D.planList || [];
+    return '<section class="card"><h2>الباقات</h2><p class="small muted" style="margin:0">تظهر في صفحة الاشتراك بأسعارها. اترك السعر فارغاً ليظهر «السعر عند التواصل».</p>' +
+      l.map(function (p) {
+        return '<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px"><b>' + esc(p.name) + '</b>' +
+          '<div class="grid2"><label class="field">السعر (ر.ع)<input class="in" inputmode="decimal" data-pp="' + esc(p.id) + '" value="' + esc(p.price === '' ? '' : p.price) + '" placeholder="مثال: 3"></label>' +
+          '<label class="field">المدة (أشهر)<input class="in" type="number" min="1" max="36" data-pm="' + esc(p.id) + '" value="' + esc(p.months) + '"></label></div>' +
+          '<label class="check"><input type="checkbox" data-pv="' + esc(p.id) + '"' + (p.active ? ' checked' : '') + '><span>تظهر في صفحة الاشتراك</span></label></div>';
+      }).join('') + '<button class="btn pri" type="button" data-a="saveplans">حفظ الباقات</button></section>';
   }
   function paymentsCard() {
     var p = D.payments.slice(0, 15);
@@ -151,8 +162,12 @@
     } else if (M.kind === 'pay') {
       var s2 = byId(M.id);
       b = '<h2>دفعة / تجديد – ' + esc(s2.name || s2.email) + '</h2><p class="small muted" style="margin:0">ينتهي حالياً: <b class="num">' + fmt(s2.end) + '</b>. التمديد يبدأ من تاريخ الانتهاء إن لم يكن قد مضى، وإلا من اليوم.</p>' +
-        '<div class="quick" role="group" aria-label="مدد شائعة">' + [[1, 'شهر'], [4, 'فصل (4 أشهر)'], [12, 'سنة']].map(function (q) { return '<button class="btn sm" type="button" data-a="months" data-v="' + q[0] + '">' + q[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="grid2">' + inp('months', 'عدد الأشهر', M.months || 1, 'number', 'min="0" max="36"') + inp('amount', 'المبلغ (ر.ع)', s2.price || '', 'text', 'inputmode="decimal"') + '</div>' +
+        (function () {
+          var pl = (D.planList || []), cur = pl.filter(function (p) { return p.id === s2.plan; })[0] || pl[0] || { id: '', months: 1, price: '' };
+          var o = {}; pl.forEach(function (p) { o[p.id] = p.name + ' – ' + (p.price === '' ? 'بدون سعر' : p.price + ' ر.ع') + ' – ' + durTxt(p.months); });
+          return (pl.length ? sel('plan', 'الباقة', cur.id, o) : '') +
+            '<div class="grid2">' + inp('months', 'عدد الأشهر', cur.months || 1, 'number', 'min="0" max="36"') + inp('amount', 'المبلغ (ر.ع)', cur.price !== '' && cur.price != null ? cur.price : (s2.price || ''), 'text', 'inputmode="decimal"') + '</div>';
+        })() +
         '<div class="grid2">' + inp('date', 'تاريخ الدفع', new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10), 'date') + sel('method', 'الطريقة', 'تحويل بنكي', { 'تحويل بنكي': 'تحويل بنكي', 'نقداً': 'نقداً', 'ثواني': 'ثواني', 'أخرى': 'أخرى' }) + '</div>' +
         '<label class="field">ملاحظات<input class="in" data-f="notes"></label>' +
         '<div class="btns"><button class="btn pri" type="button" data-a="savepay">حفظ الدفعة وتمديد الاشتراك</button><button class="btn" type="button" data-a="close">إلغاء</button></div>';
@@ -188,6 +203,12 @@
     box.innerHTML = l.length ? l.map(subCard).join('') : '<div class="empty card" style="text-align:center;color:var(--muted)">لا نتائج</div>';
   });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && M) { M = null; render(); } });
+  document.addEventListener('change', function (ev) {
+    if (!ev.target.matches || !ev.target.matches('.modal [data-f="plan"]') || !M || M.kind !== 'pay') return;
+    var p = (D.planList || []).filter(function (x) { return x.id === ev.target.value; })[0]; if (!p) return;
+    var m = app.querySelector('[data-f="months"]'), am = app.querySelector('[data-f="amount"]');
+    if (m) m.value = p.months; if (am && p.price !== '') am.value = p.price;
+  });
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-a]'); if (!el) return;
     var a = el.dataset.a, id = el.dataset.id;
@@ -216,6 +237,14 @@
       run(call('changePassword', { old: document.getElementById('op').value, password: n }), 'تم تغيير كلمة المرور').then(function (r) { T = r.token; try { localStorage.setItem('basmat_admin_t', T); } catch (e) {} });
     }
     else if (a === 'reload') load();
+    else if (a === 'saveplans') {
+      var jobs = (D.planList || []).map(function (p) {
+        var pr = app.querySelector('[data-pp="' + p.id + '"]'), pm = app.querySelector('[data-pm="' + p.id + '"]'), pv = app.querySelector('[data-pv="' + p.id + '"]');
+        return { id: p.id, price: pr ? pr.value.trim() : p.price, months: pm ? pm.value : p.months, active: pv ? pv.checked : p.active };
+      });
+      var chain = jobs.reduce(function (pr, j) { return pr.then(function () { return call('savePlan', { plan: j }); }); }, Promise.resolve());
+      run(chain, 'تم حفظ الباقات').then(load);
+    }
     else if (a === 'setdemo') { if (D.demoReady && !confirm('إعادة بناء المدرسة التجريبية من جديد؟')) return; run(call('setupDemo'), 'النسخة التجريبية جاهزة').then(load); }
     else if (a === 'activate') { run(call('saveSub', { sub: { id: id, status: 'trial' } }), 'تم التفعيل').then(function (s) { M = { kind: 'welcome', id: s.id, pw: s.tempPassword }; return load(); }); }
     else if (a === 'resetpw') { if (!confirm('إنشاء كلمة مرور مؤقتة جديدة؟ القديمة لن تعمل.')) return; run(call('resetPassword', { id: id }), 'تم').then(function (r) { M = { kind: 'welcome', id: id, pw: r.tempPassword }; render(); }); }

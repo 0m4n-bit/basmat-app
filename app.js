@@ -256,6 +256,7 @@ function startDemo() {
     S.d = prepData(JSON.parse(JSON.stringify(window.BASMAT_DEMO_DATA))); render();
     /* تسخين خادم النسخة التجريبية في الخلفية (للطباعة وتفاصيل الدرجات) */
     window.basmatEnsureServer().then(function () { return window.basmatRpc('demoLogin', []); }).catch(function () {});
+    if (!S.plans) window.basmatLicense('plans', []).then(function (l) { S.plans = l || []; }, function () {});
   };
   if (window.BASMAT_DEMO_DATA) { useSnap(); return Promise.resolve(); }
   appEl.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>';
@@ -667,7 +668,12 @@ V.subscribe = function () {
       '<button class="btn block" type="button" data-act="nav" data-v="home">العودة للنسخة التجريبية</button></section>');
   }
   var inp = function (k, label, type, ph, req, extra) { return '<label class="field"><span>' + label + (req ? ' <span aria-hidden="true" style="color:var(--red)">*</span>' : '') + '</span><input class="in" data-sb="' + k + '" ' + numAttr(type) + ' value="' + attr(w[k] || '') + '" placeholder="' + attr(ph || '') + '"' + (req ? ' required aria-required="true"' : '') + (extra || '') + '></label>'; };
-  var plans = [['monthly', 'شهري'], ['term', 'فصلي'], ['yearly', 'سنوي (الأوفر)'], ['school', 'ترخيص مدرسة']];
+  if (!S.plans) {
+    if (!S.plansLoading) { S.plansLoading = true; window.basmatLicense('plans', []).then(function (l) { S.plans = l || []; S.plansLoading = false; if (S.view === 'subscribe' && !editing()) render(); }, function () { S.plans = []; S.plansLoading = false; if (S.view === 'subscribe') render(); }); }
+  }
+  var plans = (S.plans || []).map(function (p) { return [p.id, p.name, p.price, p.months]; });
+  if (plans.length && !plans.some(function (p) { return p[0] === w.plan; })) w.plan = plans[plans.length - 1][0];
+  var dur = function (m) { m = Number(m); return m === 1 ? 'شهر' : m === 12 ? 'سنة' : m === 2 ? 'شهران' : m <= 10 ? m + ' أشهر' : m + ' شهراً'; };
   var b = '<section class="hero"><span class="lbl">منصتك الخاصة</span><h2 style="margin:4px 0 6px;color:#fff">ابدأ ملفك كمعلم أول بكل سهولة</h2>' +
     '<ul class="small" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>تجربة مجانية 14 يوماً</li><li>بياناتك محفوظة وآمنة، وملفاتك متاحة لك في Google Drive</li><li>كل الاستمارات والسجلات والطباعة جاهزة كما رأيتها</li><li>إعداد سريع بخطوات بسيطة ودعم عبر واتساب</li></ul></section>' +
     '<form class="card" data-form="subscribe" novalidate><h2>طلب اشتراك</h2>' +
@@ -678,10 +684,10 @@ V.subscribe = function () {
     '<div class="grid2"><label class="field">المحافظة<select class="in" data-sb="governorate"><option value="">اختيار</option>' + (c.GOVERNORATES || []).map(function (g) { return '<option' + (g === w.governorate ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></label>' +
     '<label class="field">المجال/المادة<select class="in" data-sb="field"><option value="">اختيار</option>' + (c.FIELD_PRESETS || []).map(function (p) { return '<option' + (p.name === w.field ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '<option' + (w.field === 'أخرى' ? ' selected' : '') + '>أخرى</option></select></label></div>' +
     '<fieldset class="field" style="border:0;padding:0;margin:0"><legend style="margin-bottom:6px">الباقة المفضلة</legend><div class="chips" style="gap:8px">' +
-    plans.map(function (p) { return '<label class="check" style="flex:1;min-width:120px"><input type="radio" name="sbplan" value="' + p[0] + '"' + (w.plan === p[0] ? ' checked' : '') + '><span>' + p[1] + '</span></label>'; }).join('') + '</div></fieldset>' +
+    (S.plans ? (plans.length ? plans.map(function (p) { return '<label class="check" style="flex:1;min-width:140px;align-items:flex-start"><input type="radio" name="sbplan" value="' + attr(p[0]) + '"' + (w.plan === p[0] ? ' checked' : '') + '><span><b>' + esc(p[1]) + '</b><br><span class="small">' + (p[2] === '' || p[2] == null ? 'السعر عند التواصل' : '<b class="num">' + esc(p[2]) + '</b> ر.ع') + ' · ' + esc(dur(p[3])) + '</span></span></label>'; }).join('') : '<p class="small muted" style="margin:0">تُرسل لك الباقات المتاحة عبر واتساب.</p>') : '<p class="small muted" style="margin:0">جارٍ تحميل الباقات…</p>') + '</div></fieldset>' +
     '<label class="field">ملاحظات (اختياري)<textarea class="in" rows="2" data-sb="notes">' + esc(w.notes || '') + '</textarea></label>' +
     '<div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"><input type="text" data-sb="website" tabindex="-1" autocomplete="off"></div>' +
-    '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تصلك تفاصيل الأسعار وطريقة الدفع عبر واتساب. للاستفسار: فريق الدعم ' + esc(contactNo()) + '</p></form>';
+    '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تبدأ بتجربة مجانية 14 يوماً، وتصلك طريقة الدفع عبر واتساب. للاستفسار: فريق الدعم ' + esc(contactNo()) + '</p></form>';
   return shell('الاشتراك', 'منصة بصمة التميّز', b);
 };
 
