@@ -9,9 +9,9 @@
   function save(x) { try { localStorage.setItem(LS_SRV, JSON.stringify(x)); } catch (e) {} }
   function qp(n) { var m = new RegExp('[?&]' + n + '=([^&#]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
 
-  function post(url, fn, args, t) {
+  function post(url, fn, args, t, ms) {
     var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 90000) : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 90000) : null;
     return fetch(url, {
       signal: ctrl ? ctrl.signal : undefined,
       method: 'POST',
@@ -55,8 +55,10 @@
     if (!u || /^PUT_/.test(u)) throw new Error('لم يُضبط رابط خادم التراخيص في config.js');
     return u;
   }
-  window.basmatLicense = function (fn, args) {
-    return withRetry(function () { return post(licenseUrl(), fn, args); }, 3, 1500).then(unwrap);
+  /* opts: { timeout: ms, noRetry: true } للعمليات الطويلة التي لا يصح إعادة إرسالها تلقائياً */
+  window.basmatLicense = function (fn, args, opts) {
+    opts = opts || {};
+    return withRetry(function () { return post(licenseUrl(), fn, args, null, opts.timeout); }, opts.noRetry ? 0 : 3, 1500).then(unwrap);
   };
   /** يبحث عن المشترك بالبريد أو الرمز: {code, name, serverUrl, state} */
   window.basmatResolve = function (key) { return window.basmatLicense('resolve', [key]); };
