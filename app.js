@@ -1,4 +1,4 @@
-/* منصة بصمة التميّز 3.0.0 – واجهة المعلم الأول (تطبيق صفحة واحدة، واجهة واحدة لكل المشتركين) */
+/* منصة بصمة التميّز 3.3.0 – واجهة المعلم الأول (تطبيق صفحة واحدة، واجهة واحدة لكل المشتركين) */
 (function () {
 'use strict';
 
@@ -260,7 +260,7 @@ function startDemo() {
   };
   if (window.BASMAT_DEMO_DATA) { useSnap(); return Promise.resolve(); }
   appEl.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>';
-  return loadScript('demo-data.js?v=3.0.0').then(function () { if (!window.BASMAT_DEMO_DATA) throw new Error('no snapshot'); useSnap(); }).catch(function () {
+  return loadScript('demo-data.js?v=3.3.0').then(function () { if (!window.BASMAT_DEMO_DATA) throw new Error('no snapshot'); useSnap(); }).catch(function () {
     return window.basmatEnsureServer().then(function () { return load(); }).catch(function (e) {
       S.demo = false; S.token = null; S.d = null; S.demoErr = (e && e.message) || ''; render();
     });
@@ -650,7 +650,7 @@ V.response = function (p) {
 V.more = function () {
   var items = [['forms', 'النماذج والروابط', 'link'], ['visits', 'الزيارات الصفية', 'eye'], ['grades', 'تحليل النتائج', 'chart'], ['register', 'سجل المعلم الأول', 'book'], ['plan', 'خطة المادة', 'target'], ['cv', 'المشاركات والمساهمات', 'award'], ['comps', 'المسابقات', 'trophy'], ['meetings', 'الاجتماعات', 'meet'], ['followups', 'المتابعة الشهرية', 'check'], ['profdev', 'الإنماء المهني', 'cap'], ['settings', 'الإعدادات', 'gear']];
   var b = '<section class="card flush">' + items.map(function (x) { return '<button type="button" class="row" data-act="go" data-v="' + x[0] + '"><span class="avatar" style="background:var(--pri-s);border-radius:12px">' + ic(x[2], 20, 'var(--pri)') + '</span><span class="grow"><span class="ttl">' + x[1] + '</span></span>' + ic('chev', 18) + '</button>'; }).join('') + '</section>';
-  if (S.demo) b = '<section class="card" style="display:flex;flex-direction:column;gap:8px"><h2>منصتك الخاصة</h2><p class="small muted" style="margin:0">كل ما تراه هنا جاهز لمدرستك بعد الاشتراك، مع تجربة مجانية 14 يوماً.</p><button class="btn pri block" type="button" data-act="subscribe">اشترك الآن</button><button class="btn block" type="button" data-act="showLogin">دخول المشتركين</button></section>' + b;
+  if (S.demo) b = '<section class="card" style="display:flex;flex-direction:column;gap:8px"><h2>منصتك الخاصة</h2><p class="small muted" style="margin:0">كل ما تراه هنا جاهز لمدرستك بعد الاشتراك، مع تجربة مجانية 3 أيام.</p><button class="btn pri block" type="button" data-act="subscribe">اشترك الآن</button><button class="btn block" type="button" data-act="showLogin">دخول المشتركين</button></section>' + b;
   b += '<p class="xs muted" style="text-align:center">بصمة التميّز ' + esc(C().APP_VERSION) + '</p>';
   return shell('المزيد', S.d.settings.currentYear, b);
 };
@@ -663,7 +663,7 @@ V.subscribe = function () {
     return shell('تم استلام طلبك', 'منصة بصمة التميّز', '<section class="card" style="text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center">' +
       '<span class="logo" style="width:56px;height:56px;border-radius:50%;background:var(--pri-s);color:var(--pri)">' + ic('check', 30, 'var(--pri)') + '</span>' +
       '<h2 style="margin:0">شكراً، وصلنا طلبك ✓</h2><p class="small" style="margin:0">رقم الطلب: <b class="num">' + esc(done.code) + '</b></p>' +
-      '<p class="small muted" style="margin:0">سيفعّل فريق منصة بصمة التميّز حسابك قريباً، ثم نرسل لك رابط الدخول وكلمة المرور عبر واتساب. تبدأ بعدها التجربة المجانية 14 يوماً.</p>' +
+      '<p class="small muted" style="margin:0">سيفعّل فريق منصة بصمة التميّز حسابك قريباً، ثم نرسل لك رابط الدخول وكلمة المرور عبر واتساب. تبدأ بعدها التجربة المجانية 3 أيام.</p>' +
       '<a class="btn pri block" target="_blank" rel="noopener" href="' + attr('https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent(msg)) + '">إرسال تأكيد عبر واتساب (أسرع)</a>' +
       '<button class="btn block" type="button" data-act="nav" data-v="home">العودة للنسخة التجريبية</button></section>');
   }
@@ -675,7 +675,7 @@ V.subscribe = function () {
   if (plans.length && !plans.some(function (p) { return p[0] === w.plan; })) w.plan = plans[plans.length - 1][0];
   var dur = function (m) { m = Number(m); return m === 1 ? 'شهر' : m === 12 ? 'سنة' : m === 2 ? 'شهران' : m <= 10 ? m + ' أشهر' : m + ' شهراً'; };
   var b = '<section class="hero"><span class="lbl">منصتك الخاصة</span><h2 style="margin:4px 0 6px;color:#fff">ابدأ ملفك كمعلم أول بكل سهولة</h2>' +
-    '<ul class="small" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>تجربة مجانية 14 يوماً</li><li>بياناتك محفوظة وآمنة، وملفاتك متاحة لك في Google Drive</li><li>كل الاستمارات والسجلات والطباعة جاهزة كما رأيتها</li><li>إعداد سريع بخطوات بسيطة ودعم عبر واتساب</li></ul></section>' +
+    '<ul class="small" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>تجربة مجانية 3 أيام</li><li>بياناتك محفوظة وآمنة، وملفاتك متاحة لك في Google Drive</li><li>كل الاستمارات والسجلات والطباعة جاهزة كما رأيتها</li><li>إعداد سريع بخطوات بسيطة ودعم عبر واتساب</li></ul></section>' +
     '<form class="card" data-form="subscribe" novalidate><h2>طلب اشتراك</h2>' +
     inp('name', 'الاسم الكامل', 'text', '', true, ' autocomplete="name"') +
     inp('email', 'البريد الإلكتروني (يُفضّل Gmail)', 'email', 'name@gmail.com', true, ' dir="ltr" autocomplete="email"') + '<p class="xs muted" style="margin:-4px 0 0">تدخل به إلى المنصة، ويُشارك معه مجلد ملفاتك في Google Drive.</p>' +
@@ -689,7 +689,7 @@ V.subscribe = function () {
     '<label class="field">إرفاق إيصال التحويل (اختياري)<input id="sb_receipt" class="in" type="file" accept="image/*,application/pdf"></label><p class="xs muted" style="margin:-4px 0 0">يمكنك إرساله الآن أو لاحقاً من داخل منصتك (الإعدادات ← الاشتراك).</p>' +
     '<label class="field">ملاحظات (اختياري)<textarea class="in" rows="2" data-sb="notes">' + esc(w.notes || '') + '</textarea></label>' +
     '<div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"><input type="text" data-sb="website" tabindex="-1" autocomplete="off"></div>' +
-    '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تبدأ بتجربة مجانية 14 يوماً، وتصلك طريقة الدفع عبر واتساب. للاستفسار: فريق الدعم ' + esc(contactNo()) + '</p></form>';
+    '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تبدأ بتجربة مجانية 3 أيام، وتصلك طريقة الدفع عبر واتساب. للاستفسار: فريق الدعم ' + esc(contactNo()) + '</p></form>';
   return shell('الاشتراك', 'منصة بصمة التميّز', b);
 };
 
@@ -1092,10 +1092,11 @@ function autoSyncGrades() {
 V.grades = function () {
   setTimeout(autoSyncGrades, 300);
   var gf = S.temp.gradeFile;
-  var b = gradesUploadHtml() + gradeLinksHtml() + '<section class="card"><h2>رفع سجل درجات</h2><p class="small muted">«استمارة المتابعة اليومية ورصد الدرجات» كما هي (ملف صف واحد أو ملف شامل بعدة أوراق).</p>' +
-    '<label class="dash">' + ic('upload', 18) + (gf ? esc(gf.name) : 'يُرجى اختيار ملف Excel') + '<input type="file" accept=".xlsx,.xls" data-change="gradeFile"></label>' +
+  var b = gradesUploadHtml() + gradeLinksHtml() + '<section class="card"><h2>رفع سجل درجات</h2><p class="small muted">أي سجل درجات لأي مادة (Excel أو CSV)، ملف صف واحد أو ملف بعدة أوراق. تتعرف المنصة على أسماء الطلاب وأعمدة الدرجات تلقائياً.</p>' +
+    '<label class="dash">' + ic('upload', 18) + (gf ? esc(gf.name) : 'يُرجى اختيار ملف Excel أو CSV') + '<input type="file" accept=".xlsx,.xls,.csv,text/csv" data-change="gradeFile"></label>' +
     '<label class="field">المعلم/ة<select id="g_t" class="in"><option value="">اختيار…</option>' + activeTeachers().map(function (t) { return '<option value="' + t.id + '">' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
     '<div class="grid3"><label class="field">المادة<select id="g_s" class="in">' + subjOpts('', 'من الملف') + '</select></label><label class="field">الصف<input id="g_c" class="in" placeholder="من الملف"></label><label class="field">الفترة<select id="g_p" class="in"><option>الأولى</option><option>الثانية</option><option>الثالثة</option><option>الرابعة</option></select></label></div>' +
+    '<label class="check" style="border:0;min-height:36px"><input type="checkbox" id="g_manual"><span class="small">تحديد أعمدة الأسماء والدرجات بنفسي</span></label>' +
     '<button class="btn pri" type="button" data-act="importGrades"' + (gf ? '' : ' disabled') + '>تحليل الملف</button></section>';
   var gs = S.d.grades.slice().sort(function (a, c) { return String(c.createdAt) < String(a.createdAt) ? -1 : 1; });
   b += gs.length ? '<section class="card flush">' + gs.map(function (g) { var s = g.stats || {}; return '<button type="button" class="row" data-act="grade" data-id="' + g.id + '"><span class="avatar" style="background:var(--pri-s);border-radius:12px">' + ic('chart', 20, 'var(--pri)') + '</span><span class="grow"><span class="ttl">' + esc([g.subject, g.cls, g.period].filter(Boolean).join(' · ')) + '</span><span class="small muted">' + esc(tname(g.teacherId) || 'بدون معلم/ة') + ' · ' + (g.source === 'teacher' ? 'رفعته المعلم/ة ' + esc(fmtDate(g.updatedAt)) + ' · ' : '') + (s.count || 0) + ' طالباً · المتوسط ' + (s.avg || 0) + (s.partial ? ' (مبدئي)' : '') + '</span></span><span class="chip ' + ((s.passC || 0) >= 75 ? 'c-ok' : 'c-warn') + '">ج فأعلى ' + (s.passC || 0) + '٪</span></button>'; }).join('') + '</section>' : '<p class="empty">لم تُرفع سجلات بعد.</p>';
@@ -1109,6 +1110,7 @@ V.grade = function (p) {
   var maxL = Math.max.apply(null, ['أ', 'ب', 'ج', 'د', 'هـ'].map(function (k) { return L[k] || 0; }).concat([1]));
   var names = S.temp.names && S.temp.names.id === g.id ? S.temp.names.list : null;
   var b = '<section class="card"><p class="small muted">' + esc(tname(g.teacherId) || 'بدون معلم/ة') + ' · ' + (s.count || 0) + ' طالباً</p>' +
+    (s.generic && s.detected ? '<details class="small" style="margin:0"><summary class="muted">الأعمدة التي حُللت</summary><p class="small muted" style="margin:6px 0 0;line-height:1.9">الأسماء: «' + esc(s.detected.names) + '»' + (s.detected.cols.length ? ' · الدرجات: ' + s.detected.cols.map(function (c) { return esc(c.name) + ' (' + esc(c.max) + (c.guessed ? '؟' : '') + ')'; }).join('، ') : '') + (s.detected.total ? ' · المجموع: «' + esc(s.detected.total.name) + '» من ' + esc(s.detected.total.max) : '') + '<br>إذا لم تكن صحيحة: يُرجى حذف هذا التحليل ورفع الملف مجدداً مع خيار «تحديد أعمدة الأسماء والدرجات بنفسي». العلامة (؟) تعني أن الدرجة العظمى قُدّرت من الدرجات.</p></details>' : '') +
     (s.partial ? '<p class="small" style="margin:0;background:var(--amb-s);border-radius:10px;padding:8px 10px">تحليل مبدئي: الفصل لم يكتمل، رُصدت أدوات مجموعها ' + esc(s.assessed) + ' من ' + esc(s.fullMax || 100) + ' درجة حتى الآن. النسب محسوبة من الدرجات المرصودة فقط، وتتحدث تلقائياً مع كل رصد جديد.</p>' : '') +
     '<div class="kpis"><div class="kpi"><b>' + (s.avg || 0) + '</b><span>المتوسط من 100</span></div><div class="kpi" style="background:var(--pri-s)"><b style="color:var(--pri-t)">' + (s.passC || 0) + '٪</b><span>ج فأعلى</span></div><div class="kpi warn"><b>' + (s.remedial || 0) + '</b><span>د وهـ</span></div></div>' +
     '<h2>توزيع المستويات</h2>' + ['أ', 'ب', 'ج', 'د', 'هـ'].map(function (k) { var n = L[k] || 0; return '<div class="dist"><b style="text-align:center">' + k + '</b><span class="b"><span style="width:' + Math.round(n / maxL * 100) + '%;background:' + colors[k] + '"></span></span><span class="small num">' + n + ' · ' + (s.count ? Math.round(n / s.count * 100) : 0) + '٪</span></div>'; }).join('') + '</section>';
@@ -1399,16 +1401,114 @@ A.delVisit = function (el) { if (!confirm('حذف الزيارة؟')) return; ru
 A.importGrades = function () {
   var f = S.temp.gradeFile; if (!f) return;
   var meta = { teacherId: val('g_t'), subject: val('g_s'), cls: val('g_c'), period: val('g_p') };
+  var mEl = document.getElementById('g_manual'), manual = !!(mEl && mEl.checked);
   var slow = function () { return call('importGrades', Object.assign({ file: { name: f.name, mime: f.mime, data: f.data } }, meta)); };
-  var job = /\.xlsx$/i.test(f.name) && f.raw && window.XlsxLite
-    ? readXlsx(f.raw).then(function (sheets) { return call('importGradesParsed', Object.assign({ sheets: sheets, file: { name: f.name, data: f.data } }, meta)); }, function () { return slow(); })
+  var isX = /\.xlsx$/i.test(f.name) && f.raw && window.XlsxLite, isC = /\.csv$/i.test(f.name) && f.raw;
+  var job = isX || isC
+    ? (isC ? readCsv(f.raw) : readXlsx(f.raw)).then(function (sheets) {
+        if (manual) { openGmap(sheets, f, meta, ''); return null; }
+        return call('importGradesParsed', Object.assign({ sheets: sheets, file: { name: f.name, data: f.data } }, meta)).then(null, function (e) {
+          if (e && (e.auth || e.subscribe || e.network)) throw e;
+          openGmap(sheets, f, meta, e && e.message); return null;
+        });
+      }, function () { if (isC) throw new Error('تعذرت قراءة ملف CSV'); return slow(); })
     : slow();
-  run(job).then(function (r) {
+  run(job).then(gradesDone);
+};
+function gradesDone(r) {
+  if (!r) return;
+  (function () {
     r.records.forEach(function (g) { S.d.grades.push(g); });
     S.temp.gradeFile = null;
     toast('تم تحليل ' + r.records.length + (r.records.length === 1 ? ' صف' : ' صفوف') + (r.skipped.length ? ' · تُجوهلت أوراق فارغة: ' + r.skipped.length : ''));
     if (r.records.length === 1) go('grade', { id: r.records[0].id }); else render();
+  })();
+}
+/* قراءة CSV (فاصلة أو فاصلة منقوطة أو Tab) إلى نفس شكل أوراق Excel */
+function readCsv(file) {
+  return (file.text ? file.text() : new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsText(file); })).then(function (t) {
+    t = String(t).replace(/^\uFEFF/, '');
+    var l0 = t.split(/\r?\n/)[0] || '', cnt = function (ch) { return l0.split(ch).length - 1; };
+    var sep = cnt(';') > cnt(',') ? ';' : cnt('\t') > cnt(',') ? '\t' : ',';
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (q) { if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === sep) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    rows = rows.map(function (r) { return r.map(function (v) { v = String(v).trim(); var n = Number(v); return v !== '' && !isNaN(n) ? n : v; }); });
+    return [{ name: String(file.name || 'CSV').replace(/\.csv$/i, ''), values: rows, formulas: [] }];
   });
+}
+/* ---------- تحديد أعمدة السجل يدوياً ---------- */
+function gmNum(v) { if (typeof v === 'number') return v; var t = String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); }).replace(/[٫،,]/g, '.').replace(/[\s%*]/g, ''); return t !== '' && /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; }
+function gmNameLike(s) { s = String(s == null ? '' : s).trim(); return s.length >= 3 && s.length <= 80 && /[\u0621-\u064Aa-zA-Z]{2}/.test(s) && /\S+\s+\S+/.test(s) && !/\d{3,}/.test(s) && !/^(ال)?(اسم|مجموع|المجموع|الدرجة|درجة|المعلم|معلم|المشرف|التوقيع|الطالب|عدد|المتوسط|النسبة)/.test(s); }
+function gmapCols(sh) {
+  var V = sh.values || [], R = Math.min(V.length, 400), C = 0, r, c;
+  for (r = 0; r < R; r++) C = Math.max(C, (V[r] || []).length);
+  var cell = function (r2, c2) { return (V[r2] || [])[c2]; };
+  var nameCol = -1, best = 0;
+  for (c = 0; c < C; c++) { var n = 0; for (r = 0; r < R; r++) if (gmNameLike(cell(r, c))) n++; if (n > best) { best = n; nameCol = c; } }
+  var first = 0; if (nameCol >= 0) for (r = 0; r < R; r++) if (gmNameLike(cell(r, nameCol))) { first = r; break; }
+  var NICE = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 100];
+  var out = [];
+  for (c = 0; c < C; c++) {
+    var head = [], samples = [], nums = [], filled = 0, hnum = NaN;
+    for (r = 0; r < first; r++) { var h = String(cell(r, c) == null ? '' : cell(r, c)).trim(); if (!h) continue; var hn = gmNum(h); if (isNaN(hn)) { if (head.indexOf(h) < 0) head.push(h); } else if (r >= first - 3) hnum = hn; }
+    for (r = first; r < R; r++) { var v = cell(r, c); if (v === '' || v == null) continue; filled++; if (samples.length < 4) samples.push(String(v).slice(0, 24)); var x = gmNum(v); if (!isNaN(x)) nums.push(x); }
+    if (!filled && !head.length) continue;
+    var obs = nums.length ? Math.max.apply(null, nums) : 0, mx = '';
+    if (!isNaN(hnum) && hnum >= obs && hnum > 0) mx = hnum;
+    else { var m = /\(\s*(\d+(?:\.\d+)?)\s*\)|(?:من|\/)\s*(\d+(?:\.\d+)?)\s*$/.exec(head.join(' ')); if (m && Number(m[1] || m[2]) >= obs) mx = Number(m[1] || m[2]); else if (obs) { for (var i = 0; i < NICE.length; i++) if (NICE[i] >= obs) { mx = NICE[i]; break; } if (!mx) mx = Math.ceil(obs); } }
+    var hd = head.slice(-2).join(' – ');
+    var role = '';
+    if (c === nameCol) role = 'name';
+    else if (nums.length && nums.length >= filled * 0.6 && obs <= 1000 && !/^(م|ت|#)$|رقم|المدني|تسلسل|الهاتف/.test(hd)) role = /المجموع\s*(الكلي|النهائي)|الدرجة\s*(الكلية|النهائية)|^المجموع$/.test(head[head.length - 1] || '') ? 'total' : (/مجموع/.test(hd) ? '' : 'grade');
+    var L = '', k = c + 1; while (k > 0) { var md = (k - 1) % 26; L = String.fromCharCode(65 + md) + L; k = Math.floor((k - 1) / 26); }
+    out.push({ col: c, letter: L, head: hd, samples: samples, max: mx, role: role });
+  }
+  return out;
+}
+function openGmap(sheets, f, meta, reason) {
+  var si = 0, best = -1;
+  sheets.forEach(function (s, i) { var n = (s.values || []).filter(function (r) { return r.some(function (v) { return v !== '' && v != null; }); }).length; if (n > best) { best = n; si = i; } });
+  S.temp.gmap = { sheets: sheets, file: f, meta: meta, reason: reason || '', si: si, cols: gmapCols(sheets[si]) };
+  go('gmap');
+}
+V.gmap = function () {
+  var G = S.temp.gmap; if (!G) return shell('تحديد الأعمدة', '', '<p class="muted">يُرجى رفع الملف من صفحة تحليل النتائج.</p>');
+  var opt = function (v, t, cur) { return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + t + '</option>'; };
+  var b = '<section class="card">' + (G.reason ? '<p class="note warn">لم نتعرف على أعمدة هذا السجل تلقائياً. يُرجى تحديد الأعمدة وستحلله المنصة.</p>' : '') +
+    '<p class="small muted">يُرجى اختيار دور كل عمود: <b>أسماء الطلاب</b> (عمود واحد)، و<b>درجة</b> لكل أداة تقويم مع درجتها العظمى، و<b>المجموع الكلي</b> إن وُجد. والأعمدة الأخرى تبقى «تجاهل».</p>' +
+    (G.sheets.length > 1 ? '<label class="field">الورقة<select class="in" data-change="gmapSheet">' + G.sheets.map(function (s, i) { return '<option value="' + i + '"' + (i === G.si ? ' selected' : '') + '>' + esc(s.name || ('ورقة ' + (i + 1))) + '</option>'; }).join('') + '</select></label>' : '') + '</section>';
+  b += '<section class="card flush">' + G.cols.map(function (c) {
+    return '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow" style="min-width:150px"><span class="ttl">' + esc(c.head || ('العمود ' + c.letter)) + ' <span class="small muted num">(' + c.letter + ')</span></span><span class="small muted">' + esc(c.samples.join('، ') || '—') + '</span></span>' +
+      '<select class="in" data-gm="role" data-c="' + c.col + '" style="width:auto;min-width:120px">' + opt('', 'تجاهل', c.role) + opt('name', 'أسماء الطلاب', c.role) + opt('grade', 'درجة', c.role) + opt('total', 'المجموع الكلي', c.role) + '</select>' +
+      '<input class="in" aria-label="الدرجة العظمى" data-gm="max" data-c="' + c.col + '" ' + numAttr('number') + ' value="' + attr(c.max) + '" placeholder="من" style="width:76px"></div>';
+  }).join('') + '</section>';
+  b += '<button class="btn pri" type="button" data-act="gmapGo">تحليل بهذه الأعمدة</button>';
+  return shell('تحديد أعمدة السجل', G.file ? G.file.name : '', b);
+};
+CH.gmapSheet = function (el) { var G = S.temp.gmap; G.si = Number(el.value) || 0; G.cols = gmapCols(G.sheets[G.si]); render(); };
+A.gmapGo = function () {
+  var G = S.temp.gmap; if (!G) return;
+  var map = { sheet: G.sheets[G.si].name, nameCol: -1, cols: [], totalCol: -1, totalMax: 0 }, bad = '';
+  G.cols.forEach(function (c) {
+    var role = (document.querySelector('[data-gm=role][data-c="' + c.col + '"]') || {}).value || '';
+    var mx = gmNum((document.querySelector('[data-gm=max][data-c="' + c.col + '"]') || {}).value);
+    if (role === 'name') { if (map.nameCol >= 0) bad = 'يُرجى اختيار عمود واحد فقط لأسماء الطلاب'; map.nameCol = c.col; }
+    else if (role === 'grade') { if (!(mx > 0)) bad = 'يُرجى كتابة الدرجة العظمى للعمود «' + (c.head || c.letter) + '»'; map.cols.push({ col: c.col, max: mx, name: c.head }); }
+    else if (role === 'total') { map.totalCol = c.col; map.totalMax = mx > 0 ? mx : 100; }
+  });
+  if (map.nameCol < 0) bad = bad || 'يُرجى تحديد عمود أسماء الطلاب';
+  if (!map.cols.length && map.totalCol < 0) bad = bad || 'يُرجى تحديد عمود درجات واحد على الأقل';
+  if (bad) { toast(bad, true); return; }
+  var sh = G.sheets[G.si];
+  run(call('importGradesParsed', Object.assign({ sheets: [sh], file: { name: G.file.name, data: G.file.data }, map: map }, G.meta))).then(function (r) { S.temp.gmap = null; S.stack.pop(); gradesDone(r); });
 };
 A.names = function (el) {
   if (S.temp.names && S.temp.names.id === el.dataset.id) { S.temp.names = null; render(); return; }
@@ -1681,7 +1781,7 @@ CH.importFile = function (el) {
     S.temp.imp = out; render();
   }).catch(function (e) { toast(e.message || 'تعذرت قراءة الملف', true); });
 };
-CH.gradeFile = function (el) { var f = el.files[0]; if (!f) return; if (!/\.xlsx?$/i.test(f.name)) { toast('يُرجى اختيار ملف Excel', true); return; } var keep = { t: val('g_t'), s: val('g_s'), c: val('g_c'), p: val('g_p') }; readFile(f).then(function (x) { x.raw = f; S.temp.gradeFile = x; render(); document.getElementById('g_t').value = keep.t; document.getElementById('g_s').value = keep.s; document.getElementById('g_c').value = keep.c; document.getElementById('g_p').value = keep.p; }, function (e) { toast(e.message, true); }); };
+CH.gradeFile = function (el) { var f = el.files[0]; if (!f) return; if (!/\.(xlsx?|csv)$/i.test(f.name)) { toast('يُرجى اختيار ملف Excel أو CSV', true); return; } var keep = { t: val('g_t'), s: val('g_s'), c: val('g_c'), p: val('g_p') }; readFile(f).then(function (x) { x.raw = f; S.temp.gradeFile = x; render(); document.getElementById('g_t').value = keep.t; document.getElementById('g_s').value = keep.s; document.getElementById('g_c').value = keep.c; document.getElementById('g_p').value = keep.p; }, function (e) { toast(e.message, true); }); };
 CH.month = function (el) { S.temp.month = el.value; render(); };
 
 function captureEntryDraft() { var o = {}; document.querySelectorAll('#app input.in, #app textarea.in').forEach(function (x) { if (x.id) o[x.id] = x.value; }); ['e_type', 'e_role', 'e_status'].forEach(function (n) { o['r:' + n] = checked(n); }); return o; }

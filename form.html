@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=3.0.0">
+<link rel="stylesheet" href="styles.css?v=3.3.0">
 <style>
 .fhead{background:var(--pri-d);color:#fff;padding:22px 18px 20px;display:flex;flex-direction:column;gap:6px}
 .fhead .s{font-size:12px;color:#D6EBF0}
@@ -31,8 +31,8 @@
 </style>
 </head>
 <body>
-<script src="config.js?v=3.0.0"></script>
-<script src="api.js?v=3.0.0"></script>
+<script src="config.js?v=3.3.0"></script>
+<script src="api.js?v=3.3.0"></script>
 <div id="root"><div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div></div>
 <script>
 var FORM_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^A-Za-z0-9]/g, '');
@@ -198,6 +198,7 @@ var FORM_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^
   });
   document.addEventListener('submit', function (ev) {
     ev.preventDefault();
+    if (F.demo) { clearDraft(); msg('👀', 'هذه معاينة من النسخة التجريبية', 'هكذا يصل النموذج إلى المعلمين وأولياء الأمور. الإجابات هنا لا تُحفظ. للبدء بمنصتك الخاصة يُرجى الاشتراك من داخل المنصة.'); window.scrollTo(0, 0); return; }
     var c = collect(), errBox = document.getElementById('ferr');
     if (c.problems.length) {
       c.problems.forEach(function (f) { var box = document.querySelector('[data-fid="' + f.id + '"]'); if (box) box.classList.add('err-field'); });
@@ -221,7 +222,8 @@ var FORM_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^
     root.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div><p class="muted small" id="slow" style="margin-top:12px"></p></div>';
     var slowT = setTimeout(function () { var x = document.getElementById('slow'); if (x) x.textContent = 'التحميل أبطأ من المعتاد – قد يكون الإنترنت ضعيفاً…'; }, 6000);
     window.basmatOnRetry = function () { var x = document.getElementById('slow'); if (x) x.textContent = 'الإنترنت ضعيف – جارٍ إعادة المحاولة…'; };
-    rpc('publicForm', [FORM_ID]).then(function (f) {
+    var isDemo = (new URLSearchParams(location.search).get('u') || '').toUpperCase() === 'DEMO';
+    (isDemo ? demoForm().then(function (f) { return f || rpc('publicForm', [FORM_ID]); }, function () { return rpc('publicForm', [FORM_ID]); }) : rpc('publicForm', [FORM_ID])).then(function (f) {
       clearTimeout(slowT);
       F = f;
       if (!f.open) { msg('⏸', 'النموذج غير متاح', f.reason || 'هذا النموذج مغلق.'); return; }
@@ -230,6 +232,23 @@ var FORM_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^
       if (f.demo) root.insertAdjacentHTML('afterbegin', '<div class="note info" style="max-width:720px;margin:12px auto 0">نموذج من <b>النسخة التجريبية</b> للعرض فقط – لا تُحفظ الإجابات.</div>');
       restoreDraft();
     }, function (e) { clearTimeout(slowT); msg('⚠️', 'تعذّر فتح النموذج', e.message, e.network ? start : null); });
+  }
+  /* المدرسة التجريبية: يُعرض النموذج من demo-data.js مباشرة (أسرع، ولا يعتمد على بيانات الخادم) */
+  function demoForm() {
+    return new Promise(function (res, rej) {
+      if (window.BASMAT_DEMO_DATA) return res(pick());
+      var sc = document.createElement('script'); sc.src = 'demo-data.js?v=' + Date.now().toString(36).slice(0, 5);
+      sc.onload = function () { res(pick()); }; sc.onerror = rej; document.head.appendChild(sc);
+    });
+    function pick() {
+      var d = window.BASMAT_DEMO_DATA; if (!d) return null;
+      var fm = (d.forms || []).filter(function (x) { return String(x.id) === FORM_ID; })[0]; if (!fm) return null;
+      var st = d.settings || {};
+      var needT = (fm.fields || []).some(function (x) { return x.type === 'teacher'; });
+      return { id: fm.id, title: fm.title, description: fm.description, audience: fm.audience, fields: fm.fields || [], deadline: fm.deadline || '', open: true, reason: '',
+        school: st.schoolName, field: st.fieldName, year: st.currentYear, maxFileBytes: 10485760, demo: true, local: true,
+        teachers: needT ? (d.teachers || []).filter(function (t) { return t.active !== false; }).sort(function (a, b) { return Number(a.order || 0) - Number(b.order || 0); }).map(function (t) { return { id: t.id, name: t.name }; }) : [] };
+    }
   }
   function restoreDraft() {
     var d = loadDraft(); if (!d) return;
