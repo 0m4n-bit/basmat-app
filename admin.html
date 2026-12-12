@@ -109,6 +109,7 @@
       '<div class="kpis"><div class="kpi"><b>' + m.total + '</b><span>كل المشتركين</span></div><div class="kpi" style="background:var(--pri-s)"><b style="color:var(--pri-t)">' + (m.active || 0) + '</b><span>فعّال</span></div>' +
       '<div class="kpi"><b>' + (m.trial || 0) + '</b><span>تجريبي</span></div><div class="kpi warn"><b>' + (m.soon || 0) + '</b><span>ينتهي خلال 7 أيام</span></div>' +
       '<div class="kpi"><b>' + (m.expired || 0) + '</b><span>منتهٍ</span></div><div class="kpi"><b>' + (m.seen7 || 0) + '</b><span>دخلوا آخر 7 أيام</span></div>' +
+      (D.seats && D.seats.max ? '<div class="kpi' + (D.seats.full ? ' warn' : '') + '"><b class="num">' + D.seats.used + ' / ' + D.seats.max + '</b><span>المقاعد' + (D.seats.full ? ' (مكتملة)' : '') + '</span></div>' : '') +
       '<div class="kpi"><b>' + m.revenueMonth + '</b><span>إيراد الشهر (ر.ع)</span></div><div class="kpi"><b>' + m.revenueYear + '</b><span>إيراد السنة (ر.ع)</span></div></div>' +
       '<section class="card"><label class="field">بحث<input id="q" class="in" type="search" placeholder="الاسم، المدرسة، البريد، الهاتف، الرمز" value="' + esc(F.q) + '"></label>' +
       '<div class="filters" role="group" aria-label="تصفية">' + f('all', 'الكل', m.total) + f('pending', 'طلبات جديدة', m.pending || 0) + f('trial', 'تجريبي', m.trial || 0) + f('active', 'فعّال', m.active || 0) + f('soon', 'ينتهي قريباً', m.soon || 0) + f('expired', 'منتهٍ', m.expired || 0) + f('suspended', 'موقوف', m.suspended || 0) + '</div></section>' +
@@ -118,6 +119,9 @@
       '<p class="small muted" style="margin:0">رابط المنصة للمشتركين: <a href="' + esc(SITE) + '" target="_blank" rel="noopener" dir="ltr">' + esc(SITE) + '</a></p>' +
       '<label class="field">طريقة الدفع (تظهر للمعلم في صفحة الاشتراك وعند التجديد)<textarea id="payInfo" class="in" rows="3" placeholder="مثال: تحويل إلى حساب بنك مسقط رقم … باسم … أو عبر رقم الهاتف …">' + esc(D.payInfo || '') + '</textarea></label>' +
       '<button class="btn sm" type="button" data-a="savepayinfo">حفظ طريقة الدفع</button>' +
+      '<label class="field">الحد الأقصى للمشتركين (0 = بلا حد)<input id="maxSubs" class="in" type="number" inputmode="numeric" min="0" step="1" value="' + esc(D.seats ? D.seats.max : 0) + '"></label>' +
+      '<p class="xs muted" style="margin:0">يُحسب كل مشترك تجريبي أو فعّال. عند اكتمال العدد تتحول صفحة الاشتراك إلى «قائمة انتظار»، وتصلك الطلبات معلَّمة بـ[قائمة انتظار]. الحالي: ' + (D.seats ? D.seats.used : 0) + ' مشتركاً.</p>' +
+      '<button class="btn sm" type="button" data-a="savemaxsubs">حفظ الحد الأقصى</button>' +
       '<p class="small" style="margin:0">النسخة التجريبية للزوار: <b>' + (D.demoBuilding ? '⏳ جارٍ البناء…' : D.demoReady ? 'جاهزة ✓' : 'غير مُعدّة') + '</b>' + (D.demoBuiltAt && !D.demoBuilding ? ' <span class="xs muted">(آخر بناء: ' + new Date(D.demoBuiltAt).toLocaleString('ar-OM', { dateStyle: 'short', timeStyle: 'short' }) + ')</span>' : '') + '</p>' +
       (D.demoBuilding ? '<p class="xs muted" style="margin:0">يستغرق البناء عادة من دقيقتين إلى خمس دقائق، ويستمر في الخادم حتى لو أغلقت الصفحة. يبقى الزوار على النسخة الحالية حتى يكتمل. هذه الصفحة تتحقق تلقائياً.</p><button class="btn sm" type="button" disabled>⏳ جارٍ بناء النسخة التجريبية…</button>'
         : '<button class="btn sm" type="button" data-a="setdemo">' + (D.demoReady ? 'إعادة بناء النسخة التجريبية' : 'إنشاء النسخة التجريبية') + '</button>') + (D.demoReady ? '' : '<p class="xs" style="margin:0;color:var(--red)">بدونها تفتح المنصة على صفحة الدخول.</p>') +
@@ -269,6 +273,7 @@
       run(call('changePassword', { old: document.getElementById('op').value, password: n }), 'تم تغيير كلمة المرور').then(function (r) { T = r.token; try { localStorage.setItem('basmat_admin_t', T); } catch (e) {} });
     }
     else if (a === 'reload') load();
+    else if (a === 'savemaxsubs') { run(call('setMaxSubs', { max: document.getElementById('maxSubs').value }), 'تم الحفظ').then(load); }
     else if (a === 'savepayinfo') { run(call('setPayInfo', { text: document.getElementById('payInfo').value }), 'تم الحفظ').then(load); }
     else if (a === 'approverc') { var rc = (D.receipts || []).filter(function (x) { return x.id === id; })[0]; if (rc) { M = { kind: 'pay', id: rc.subId, receipt: rc }; render(); } }
     else if (a === 'rejectrc') { if (!confirm('رفض هذا الإيصال؟')) return; run(call('setReceipt', { id: id, status: 'rejected' }), 'تم').then(load); }
@@ -292,7 +297,7 @@
         D.demoBuilding = 0; render(); toast(e.message, true);
       });
     }
-    else if (a === 'activate') { run(call('saveSub', { sub: { id: id, status: 'trial' } }), 'تم التفعيل').then(function (s) { M = { kind: 'welcome', id: s.id, pw: s.tempPassword }; return load(); }); }
+    else if (a === 'activate') { if (D.seats && D.seats.full && !confirm('المقاعد مكتملة (' + D.seats.used + ' / ' + D.seats.max + '). تفعيل هذا المشترك رغم ذلك؟')) return; run(call('saveSub', { sub: { id: id, status: 'trial' } }), 'تم التفعيل').then(function (s) { M = { kind: 'welcome', id: s.id, pw: s.tempPassword }; return load(); }); }
     else if (a === 'resetpw') { if (!confirm('إنشاء كلمة مرور مؤقتة جديدة؟ القديمة لن تعمل.')) return; run(call('resetPassword', { id: id }), 'تم').then(function (r) { M = { kind: 'welcome', id: id, pw: r.tempPassword }; render(); }); }
     else if (a === 'logout') logout();
   });

@@ -256,7 +256,7 @@ function startDemo() {
     S.d = prepData(JSON.parse(JSON.stringify(window.BASMAT_DEMO_DATA))); render();
     /* تسخين خادم النسخة التجريبية في الخلفية (للطباعة وتفاصيل الدرجات) */
     window.basmatEnsureServer().then(function () { return window.basmatRpc('demoLogin', []); }).catch(function () {});
-    if (!S.plans) window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; }, function () {});
+    if (!S.plans) window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; S.seats = (r && r.seats) || null; }, function () {});
   };
   if (window.BASMAT_DEMO_DATA) { useSnap(); return Promise.resolve(); }
   appEl.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>';
@@ -276,7 +276,7 @@ function loginView() {
     '<div class="card"><label class="field">البريد الإلكتروني<input id="em" class="in" type="email" inputmode="email" autocomplete="username" dir="ltr" required value="' + attr(srv && srv.email || '') + '"></label>' +
     '<label class="field">كلمة المرور<input id="pw" class="in" type="password" autocomplete="current-password" required></label><button class="btn pri block" type="submit">دخول</button></div>' +
     (S.demoErr === undefined || S.showLogin ? '<button class="btn block" type="button" data-act="backDemo">تصفّح المنصة بدون حساب</button>' : '') +
-    '<p class="muted xs" style="text-align:center">«أوثّق ممارستي، أقيس أثرها، وأقود التغيير.»</p>' +
+    '<p class="muted xs" style="text-align:center">«أوثّق ممارستي، أقيس أثرها، وأقود التغيير.»</p>' + '<p class="xs muted" style="text-align:center;margin:0"><a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a> · <a href="terms.html" target="_blank" rel="noopener">شروط الاستخدام</a></p>' +
     '<p class="muted xs" style="text-align:center">للاشتراك أو استعادة كلمة المرور: <a href="' + attr(waUrl('السلام عليكم، أرغب بالاستفسار عن منصة بصمة التميّز').replace('send?', 'send?phone=968' + contactNo() + '&')) + '" target="_blank" rel="noopener">فريق الدعم <span class="num" dir="ltr">' + esc(contactNo()) + '</span></a></p>' + langSwitch() + '</form></div>';
 }
 function contactNo() { return String(window.BASMAT_CONTACT || '97464626'); }
@@ -651,32 +651,34 @@ V.more = function () {
   var items = [['forms', 'النماذج والروابط', 'link'], ['visits', 'الزيارات الصفية', 'eye'], ['grades', 'تحليل النتائج', 'chart'], ['register', 'سجل المعلم الأول', 'book'], ['plan', 'خطة المادة', 'target'], ['cv', 'المشاركات والمساهمات', 'award'], ['comps', 'المسابقات', 'trophy'], ['meetings', 'الاجتماعات', 'meet'], ['followups', 'المتابعة الشهرية', 'check'], ['profdev', 'الإنماء المهني', 'cap'], ['settings', 'الإعدادات', 'gear']];
   var b = '<section class="card flush">' + items.map(function (x) { return '<button type="button" class="row" data-act="go" data-v="' + x[0] + '"><span class="avatar" style="background:var(--pri-s);border-radius:12px">' + ic(x[2], 20, 'var(--pri)') + '</span><span class="grow"><span class="ttl">' + x[1] + '</span></span>' + ic('chev', 18) + '</button>'; }).join('') + '</section>';
   if (S.demo) b = '<section class="card" style="display:flex;flex-direction:column;gap:8px"><h2>منصتك الخاصة</h2><p class="small muted" style="margin:0">كل ما تراه هنا جاهز لمدرستك بعد الاشتراك، مع تجربة مجانية 3 أيام.</p><button class="btn pri block" type="button" data-act="subscribe">اشترك الآن</button><button class="btn block" type="button" data-act="showLogin">دخول المشتركين</button></section>' + b;
-  b += '<p class="xs muted" style="text-align:center">بصمة التميّز ' + esc(C().APP_VERSION) + '</p>';
+  b += '<p class="xs muted" style="text-align:center">بصمة التميّز ' + esc(C().APP_VERSION) + '</p>' + '<p class="xs muted" style="text-align:center;margin:0"><a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a> · <a href="terms.html" target="_blank" rel="noopener">شروط الاستخدام</a></p>';
   return shell('المزيد', S.d.settings.currentYear, b);
 };
 
 /* ---------- الاشتراك (v2.1) ---------- */
 V.subscribe = function () {
-  var c = C(), w = S.temp.sub || (S.temp.sub = { plan: 'yearly' }), done = S.temp.subDone;
+  var c = C(), w = S.temp.sub || (S.temp.sub = { plan: 'yearly' }), done = S.temp.subDone, full = !!(S.seats && S.seats.full), left = S.seats ? S.seats.left : null;
   if (done) {
     var msg = 'السلام عليكم، أرسلت طلب اشتراك في منصة بصمة التميّز\nالاسم: ' + done.name + '\nالمدرسة: ' + done.school + '\nالبريد: ' + done.email + '\nرقم الطلب: ' + done.code;
     return shell('تم استلام طلبك', 'منصة بصمة التميّز', '<section class="card" style="text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center">' +
       '<span class="logo" style="width:56px;height:56px;border-radius:50%;background:var(--pri-s);color:var(--pri)">' + ic('check', 30, 'var(--pri)') + '</span>' +
-      '<h2 style="margin:0">شكراً، وصلنا طلبك ✓</h2><p class="small" style="margin:0">رقم الطلب: <b class="num">' + esc(done.code) + '</b></p>' +
-      '<p class="small muted" style="margin:0">سيفعّل فريق منصة بصمة التميّز حسابك قريباً، ثم نرسل لك رابط الدخول وكلمة المرور عبر واتساب. تبدأ بعدها التجربة المجانية 3 أيام.</p>' +
+      '<h2 style="margin:0">' + (done.waitlist ? 'تم تسجيلك في قائمة الانتظار ✓' : 'شكراً، وصلنا طلبك ✓') + '</h2><p class="small" style="margin:0">رقم الطلب: <b class="num">' + esc(done.code) + '</b></p>' +
+      '<p class="small muted" style="margin:0">' + (done.waitlist ? 'اكتملت مقاعد الدفعة الحالية، وطلبك محفوظ في قائمة الانتظار. سيتواصل معك فريق منصة بصمة التميّز عبر واتساب عند فتح مقاعد جديدة.' : 'سيفعّل فريق منصة بصمة التميّز حسابك قريباً، ثم نرسل لك رابط الدخول وكلمة المرور عبر واتساب. تبدأ بعدها التجربة المجانية 3 أيام.') + '</p>' +
       '<a class="btn pri block" target="_blank" rel="noopener" href="' + attr('https://api.whatsapp.com/send?phone=968' + contactNo() + '&text=' + encodeURIComponent(msg)) + '">إرسال تأكيد عبر واتساب (أسرع)</a>' +
       '<button class="btn block" type="button" data-act="nav" data-v="home">العودة للنسخة التجريبية</button></section>');
   }
   var inp = function (k, label, type, ph, req, extra) { return '<label class="field"><span>' + label + (req ? ' <span aria-hidden="true" style="color:var(--red)">*</span>' : '') + '</span><input class="in" data-sb="' + k + '" ' + numAttr(type) + ' value="' + attr(w[k] || '') + '" placeholder="' + attr(ph || '') + '"' + (req ? ' required aria-required="true"' : '') + (extra || '') + '></label>'; };
   if (!S.plans) {
-    if (!S.plansLoading) { S.plansLoading = true; window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; S.plansLoading = false; if (S.view === 'subscribe' && !editing()) render(); }, function () { S.plans = []; S.plansLoading = false; if (S.view === 'subscribe') render(); }); }
+    if (!S.plansLoading) { S.plansLoading = true; window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; S.seats = (r && r.seats) || null; S.plansLoading = false; if (S.view === 'subscribe' && !editing()) render(); }, function () { S.plans = []; S.plansLoading = false; if (S.view === 'subscribe') render(); }); }
   }
   var plans = (S.plans || []).map(function (p) { return [p.id, p.name, p.price, p.months]; });
   if (plans.length && !plans.some(function (p) { return p[0] === w.plan; })) w.plan = plans[plans.length - 1][0];
   var dur = function (m) { m = Number(m); return m === 1 ? 'شهر' : m === 12 ? 'سنة' : m === 2 ? 'شهران' : m <= 10 ? m + ' أشهر' : m + ' شهراً'; };
   var b = '<section class="hero"><span class="lbl">منصتك الخاصة</span><h2 style="margin:4px 0 6px;color:#fff">ابدأ ملفك كمعلم أول بكل سهولة</h2>' +
     '<ul class="small" style="margin:0;padding-inline-start:18px;line-height:1.9"><li>تجربة مجانية 3 أيام</li><li>بياناتك محفوظة وآمنة، وملفاتك متاحة لك في Google Drive</li><li>كل الاستمارات والسجلات والطباعة جاهزة كما رأيتها</li><li>إعداد سريع بخطوات بسيطة ودعم عبر واتساب</li></ul></section>' +
-    '<form class="card" data-form="subscribe" novalidate><h2>طلب اشتراك</h2>' +
+    '<form class="card" data-form="subscribe" novalidate><h2>' + (full ? 'التسجيل في قائمة الانتظار' : 'طلب اشتراك') + '</h2>' +
+    (full ? '<p class="small" style="margin:0;background:var(--amb-s);border-radius:10px;padding:10px 12px;line-height:1.8">اكتملت مقاعد الدفعة الحالية. يُرجى تسجيل بياناتك، وسيتواصل معك فريق الدعم عبر واتساب عند فتح مقاعد جديدة.</p>'
+      : left !== null && left > 0 && left <= 5 ? '<p class="small" style="margin:0;background:var(--amb-s);border-radius:10px;padding:8px 12px;font-weight:600">' + (left === 1 ? 'بقي مقعد واحد فقط' : left === 2 ? 'بقي مقعدان فقط' : 'بقيت ' + left + ' مقاعد فقط') + ' في الدفعة الحالية</p>' : '') +
     inp('name', 'الاسم الكامل', 'text', '', true, ' autocomplete="name"') +
     inp('email', 'البريد الإلكتروني (يُفضّل Gmail)', 'email', 'name@gmail.com', true, ' dir="ltr" autocomplete="email"') + '<p class="xs muted" style="margin:-4px 0 0">تدخل به إلى المنصة، ويُشارك معه مجلد ملفاتك في Google Drive.</p>' +
     inp('phone', 'رقم الهاتف (واتساب)', 'tel', '9XXXXXXX', true, ' autocomplete="tel"') +
@@ -685,11 +687,12 @@ V.subscribe = function () {
     '<label class="field">المجال/المادة<select class="in" data-sb="field"><option value="">اختيار</option>' + (c.FIELD_PRESETS || []).map(function (p) { return '<option' + (p.name === w.field ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '<option' + (w.field === 'أخرى' ? ' selected' : '') + '>أخرى</option></select></label></div>' +
     '<fieldset class="field" style="border:0;padding:0;margin:0"><legend style="margin-bottom:6px">الباقة المفضلة</legend><div class="chips" style="gap:8px">' +
     (S.plans ? (plans.length ? plans.map(function (p) { return '<label class="check" style="flex:1;min-width:140px;align-items:flex-start"><input type="radio" name="sbplan" value="' + attr(p[0]) + '"' + (w.plan === p[0] ? ' checked' : '') + '><span><b>' + esc(p[1]) + '</b><br><span class="small">' + (p[2] === '' || p[2] == null ? 'السعر عند التواصل' : '<b class="num">' + esc(p[2]) + '</b> ر.ع') + ' · ' + esc(dur(p[3])) + '</span></span></label>'; }).join('') : '<p class="small muted" style="margin:0">تُرسل لك الباقات المتاحة عبر واتساب.</p>') : '<p class="small muted" style="margin:0">جارٍ تحميل الباقات…</p>') + '</div></fieldset>' +
-    payBox() +
-    '<label class="field">إرفاق إيصال التحويل (اختياري)<input id="sb_receipt" class="in" type="file" accept="image/*,application/pdf"></label><p class="xs muted" style="margin:-4px 0 0">يمكنك إرساله الآن أو لاحقاً من داخل منصتك (الإعدادات ← الاشتراك).</p>' +
+    (full ? '' : payBox() +
+    '<label class="field">إرفاق إيصال التحويل (اختياري)<input id="sb_receipt" class="in" type="file" accept="image/*,application/pdf"></label><p class="xs muted" style="margin:-4px 0 0">يمكنك إرساله الآن أو لاحقاً من داخل منصتك (الإعدادات ← الاشتراك).</p>') +
     '<label class="field">ملاحظات (اختياري)<textarea class="in" rows="2" data-sb="notes">' + esc(w.notes || '') + '</textarea></label>' +
     '<div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"><input type="text" data-sb="website" tabindex="-1" autocomplete="off"></div>' +
-    '<button class="btn pri block" type="submit">إرسال طلب الاشتراك</button><p class="xs muted" style="margin:0;text-align:center">تبدأ بتجربة مجانية 3 أيام، وتصلك طريقة الدفع عبر واتساب. للاستفسار: فريق الدعم ' + esc(contactNo()) + '</p></form>';
+    '<label class="check" style="align-items:flex-start;border:0;min-height:0;padding:4px 0"><input type="checkbox" id="sb_agree"><span class="small" style="line-height:1.8">أوافق على <a href="terms.html" target="_blank" rel="noopener">شروط الاستخدام</a> و<a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a> <span aria-hidden="true" style="color:var(--red)">*</span></span></label>' +
+    '<button class="btn pri block" type="submit">' + (full ? 'التسجيل في قائمة الانتظار' : 'إرسال طلب الاشتراك') + '</button><p class="xs muted" style="margin:0;text-align:center">تبدأ بتجربة مجانية 3 أيام، وتصلك طريقة الدفع عبر واتساب. للاستفسار: فريق الدعم ' + esc(contactNo()) + '</p></form>';
   return shell('الاشتراك', 'منصة بصمة التميّز', b);
 };
 
@@ -1659,7 +1662,7 @@ A.goReceipt = function () { go('settings'); setTimeout(function () { var x = doc
 A.showLogin = function () { S.showLogin = true; render(); };
 A.backDemo = function () { S.showLogin = false; if (S.demo && S.d) render(); else startDemo(); };
 function receiptBox() {
-  if (!S.plans && !S.plansLoading) { S.plansLoading = true; window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; S.plansLoading = false; if (S.view === 'settings' && !editing()) render(); }, function () { S.plansLoading = false; }); }
+  if (!S.plans && !S.plansLoading) { S.plansLoading = true; window.basmatLicense('subInfo', []).then(function (r) { S.plans = (r && r.plans) || []; S.payInfo = (r && r.payInfo) || ''; S.seats = (r && r.seats) || null; S.plansLoading = false; if (S.view === 'settings' && !editing()) render(); }, function () { S.plansLoading = false; }); }
   if (!S.myReceipts && !S.rcLoading) { S.rcLoading = true; call('myReceipts').then(function (l) { S.myReceipts = l || []; S.rcLoading = false; if (S.view === 'settings' && !editing()) render(); }, function () { S.rcLoading = false; S.myReceipts = []; }); }
   var cur = (S.d.license && S.d.license.plan) || '', pl = S.plans || [];
   var stName = { new: 'قيد المراجعة', approved: 'معتمد ✓', rejected: 'مرفوض' };
@@ -1679,13 +1682,14 @@ function submitSubscribe() {
   S.temp.sub = w;
   if (!w.name || !w.email || !w.phone || !w.school) { toast('يُرجى إكمال الحقول المطلوبة (*)', true); return; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w.email)) { toast('البريد الإلكتروني غير صحيح', true); return; }
+  var ag = document.getElementById('sb_agree'); if (ag && !ag.checked) { toast('يُرجى الموافقة على شروط الاستخدام وسياسة الخصوصية', true); ag.focus(); return; }
   var rf = pickedFile('sb_receipt');
   run((rf ? readFile(rf) : Promise.resolve(null)).then(function (f) {
     var payload = {}; for (var k in w) payload[k] = w[k];
     if (f) payload.receipt = { name: f.name, mime: f.mime, data: f.data };
     return window.basmatLicense('requestSubscription', [payload]);
   })).then(function (r) {
-    S.temp.subDone = { code: r.code, name: w.name, school: w.school, email: w.email }; S.temp.sub = null; render(); window.scrollTo(0, 0);
+    S.temp.subDone = { code: r.code, name: w.name, school: w.school, email: w.email, waitlist: !!r.waitlist }; if (r.waitlist) S.seats = { full: true, left: 0 }; S.temp.sub = null; render(); window.scrollTo(0, 0);
   });
 }
 A.setLang = function (el) { if (window.BasmatI18n) window.BasmatI18n.set(el.dataset.v); };
