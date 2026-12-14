@@ -57,7 +57,7 @@ body{min-height:100vh;background:var(--bg)}
     expired: ['bad', '❌', 'EXPIRED', 'الاشتراك منتهٍ', 'No discount.', 'لا يشمل هذا المشترك الخصم حالياً.'],
     suspended: ['bad', '❌', 'SUSPENDED', 'الاشتراك موقوف', 'No discount.', 'لا يشمل هذا المشترك الخصم حالياً.'],
     pending: ['bad', '❌', 'NOT ACTIVE', 'الاشتراك غير مفعّل', 'No discount.', 'لا يشمل هذا المشترك الخصم حالياً.'],
-    old: ['warn', '⏱️', 'CODE EXPIRED', 'انتهت صلاحية الرمز', 'The code changes every 30 seconds. Ask the member to reopen the card, then scan again.', 'يُرجى أن يفتح المشترك البطاقة من جديد، ثم امسح الرمز الجديد.'],
+    old: ['warn', '⏱️', 'CODE EXPIRED', 'انتهت صلاحية الرمز', 'Ask the member to open the code again, then scan the new one.', 'يُرجى أن يفتح المشترك البطاقة من جديد، ثم امسح الرمز الجديد.'],
     invalid: ['bad', '❌', 'INVALID CODE', 'رمز غير صحيح', 'This is not a Basmat membership card.', 'هذا الرمز ليس بطاقة عضوية من منصة بصمة التميّز.']
   };
   function clock() { var d = new Date(); return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
@@ -88,12 +88,14 @@ body{min-height:100vh;background:var(--bg)}
         '<span class="vclock"><i></i><span id="vclk">' + clock() + '</span></span></section>';
       if (R.partner) {
         var p = R.partner;
-        h += '<section class="card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:10px">' + (p.logo ? '<img src="' + esc(p.logo) + '" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:contain;background:#fff;border:1px solid var(--line)">' : '') + '<p class="small muted" style="margin:0"><span class="en" lang="en">Discount at</span> · خصم <b>' + esc(p.name) + '</b></p></div><div class="vdisc">' + esc(p.discount) + '</div>' + (p.terms ? '<p class="xs muted" style="margin:0">' + esc(p.terms) + '</p>' : '');
-        if (R.result === 'active') {
+        h += '<section class="card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:12px">' + (p.logo ? '<img src="' + esc(p.logo) + '" alt="" style="width:56px;height:56px;border-radius:14px;object-fit:contain;background:#fff;border:1px solid var(--line)">' : '') +
+          '<div><p class="small muted" style="margin:0"><span class="en" lang="en">Discount at</span> · خصم لدى</p><b style="font-size:19px">' + esc(p.name) + '</b></div></div><div class="vdisc">' + esc(p.discount) + '</div>' + (p.terms ? '<p class="xs muted" style="margin:0">' + esc(p.terms) + '</p>' : '');
+        if (R.mismatch) h += '<div class="note warn" role="alert"><b class="en" lang="en">❌ This code is for ' + esc(p.name) + ', not ' + esc(R.device.name) + '</b><br>هذا الرمز خاص بشريك آخر، فلا يُطبَّق الخصم هنا.</div>';
+        else if (R.result === 'active' && R.device && p.needPin) {
           if (R.redeemed) h += '<div class="note" style="background:var(--pri-s);border-color:transparent"><b class="en" lang="en">✅ Discount recorded</b> · <b>تم تسجيل الاستخدام</b><br><span class="small">' + esc(fmtAt(R.redeemed.at)) + (R.redeemed.month != null ? ' · استخدامات هذا الشهر: <span class="num">' + R.redeemed.month + '</span>' : '') + '</span></div>';
           else if (R.usedAt) h += '<div class="note warn"><b class="en" lang="en">❌ Already used (' + esc(fmtAt(R.usedAt)) + ')</b><br>استخدم هذا المشترك الخصم مسبقاً في هذه الفترة. لا يُطبَّق مرة أخرى.</div>';
           else h += '<button class="btn pri block" type="button" data-v="redeem"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Saving… جارٍ التسجيل' : '<span lang="en">Confirm discount</span> · تأكيد استخدام الخصم') + '</button>';
-        }
+        } else if (R.result === 'active' && R.usedAt) h += '<div class="note warn"><b class="en" lang="en">❌ Already used (' + esc(fmtAt(R.usedAt)) + ')</b><br>استخدم هذا المشترك الخصم مسبقاً في هذه الفترة.</div>';
         h += '</section>';
       }
       if (R.result === 'old' || R.result === 'invalid') h += '<button class="btn" type="button" data-v="retry"><span lang="en">Check again</span> · إعادة التحقق</button>';

@@ -659,15 +659,17 @@ V.more = function () {
 /* ---------- مزايا المشتركين (v3.4) ---------- */
 var PK_LIM = { none: '', day: 'مرة واحدة يومياً', week: 'مرة واحدة أسبوعياً', month: 'مرة واحدة شهرياً' };
 function perkVerifyUrl(code) { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'verify.html?c=' + code; }
-function perkDay(w) { return new Date(w * 30000 + 4 * 3600000).toISOString().slice(0, 10); }
+function perkDayMs(ms) { return new Date(ms + 4 * 3600000).toISOString().slice(0, 10); }
 function perkB64(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-function perkCode(cd, w) {
-  var k = (cd.keys || []).filter(function (x) { return x[0] === perkDay(w); })[0];
+function perkMin(t) { t = Number(t) || 2; return t === 1 ? 'دقيقة' : t === 2 ? 'دقيقتين' : t + ' دقائق'; }
+/* رمز خاص بكل شريك: رمزالمشترك.رمزالشريك.النافذة.التوقيع – يتغير كل «مدة الرمز» التي يحددها صاحب المنصة للشريك */
+function perkCode(cd, p, w) {
+  var ttl = Number(p.ttl) || 2, k = (cd.keys || []).filter(function (x) { return x[0] === perkDayMs(w * ttl * 60000); })[0];
   if (!k || !window.crypto || !crypto.subtle || !window.TextEncoder) return Promise.resolve(null);
   var en = new TextEncoder();
   return crypto.subtle.importKey('raw', en.encode(k[1]), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-    .then(function (key) { return crypto.subtle.sign('HMAC', key, en.encode('w|' + w)); })
-    .then(function (sig) { return cd.code + '.' + w + '.' + perkB64(sig).slice(0, 12); });
+    .then(function (key) { return crypto.subtle.sign('HMAC', key, en.encode('w|' + p.id + '|' + ttl + '|' + w)); })
+    .then(function (sig) { return cd.code + '.' + p.id + '.' + w + '.' + perkB64(sig).slice(0, 12); });
 }
 function perkLoad(force) {
   var P = S.temp.perk || {};
@@ -682,39 +684,45 @@ function perkLoad(force) {
 function perkTick() {
   var box = document.getElementById('pkqr'); if (!box || S.view !== 'perks') return;
   var d = S.temp.perk && S.temp.perk.data; if (!d || !d.keys) return;
-  var now = Date.now() + (d.off || 0), w = Math.floor(now / 30000), left = Math.max(1, 30 - Math.floor((now % 30000) / 1000));
-  var l = document.getElementById('pkleft'); if (l) l.textContent = left;
-  var ring = document.getElementById('pkring'); if (ring) ring.style.strokeDashoffset = String(100 - left / 30 * 100);
-  if (!(d.keys || []).some(function (k) { return k[0] === perkDay(w + 120); })) perkLoad(true);
+  var p = (d.partners || []).filter(function (x) { return x.id === box.dataset.pid; })[0]; if (!p) return;
+  var W = (Number(p.ttl) || 2) * 60000, now = Date.now() + (d.off || 0), w = Math.floor(now / W), left = Math.max(1, Math.ceil((W - now % W) / 1000));
+  var l = document.getElementById('pkleft'); if (l) l.textContent = Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
+  var ring = document.getElementById('pkring'); if (ring) ring.style.strokeDashoffset = String(100 - left * 1000 / W * 100);
+  if (!(d.keys || []).some(function (k) { return k[0] === perkDayMs(now + 6 * 60000); })) perkLoad(true);
   if (box.dataset.w === String(w)) return;
   box.dataset.w = String(w);
-  perkCode(d, w).then(function (c) {
+  perkCode(d, p, w).then(function (c) {
     if (box.dataset.w !== String(w)) return;
     if (!c) { box.innerHTML = '<p class="small" style="color:#0B1F26;text-align:center;padding:10px">تعذّر إنشاء الرمز في هذا المتصفح. يُرجى تحديث المتصفح أو فتح المنصة من Chrome أو Safari.</p>'; return; }
     var cv = document.createElement('canvas'); window.BasmatQR.toCanvas(cv, perkVerifyUrl(c), 660);
-    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'رمز التحقق من العضوية');
+    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'رمز خصم ' + p.name);
     box.innerHTML = ''; box.appendChild(cv);
   });
 }
 setInterval(perkTick, 1000);
+function perkLogo(p, cls) { return p.logo ? '<img class="pklogo ' + (cls || '') + '" src="' + attr(p.logo) + '" alt="">' : '<span class="pklogo pkini ' + (cls || '') + '" aria-hidden="true">' + esc(String(p.name || '؟').trim().charAt(0)) + '</span>'; }
+function perkSheet(d, p) {
+  setTimeout(perkTick, 0);
+  return '<div class="pksheet" role="dialog" aria-modal="true" aria-label="رمز خصم ' + attr(p.name) + '"><div class="pkin">' +
+    '<div style="display:flex;align-items:center;gap:10px">' + perkLogo(p) + '<div style="flex:1;min-width:0"><b style="font-size:17px;color:#fff">' + esc(p.name) + '</b><div style="color:#CFE9EF;font-size:13px">' + esc(p.discount) + '</div></div><button class="btn sm" type="button" data-act="perkClose" aria-label="إغلاق">إغلاق</button></div>' +
+    '<p class="small" style="margin:0;color:#E6F4F7">' + esc(d.name) + ' · عضوية فعّالة' + (d.end ? ' حتى <span class="num">' + esc(d.end) + '</span>' : '') + '</p>' +
+    '<div class="pkqrwrap"><div id="pkqr" class="pkqrin" data-pid="' + attr(p.id) + '"><div class="spinner" role="status" aria-label="جارٍ إنشاء الرمز"></div></div>' +
+    '<div class="pktime"><svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3.2"/><circle id="pkring" class="pkring" cx="18" cy="18" r="15.9" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" transform="rotate(-90 18 18)"/></svg><span>يتجدد الرمز خلال <b id="pkleft" class="num" dir="ltr">' + perkMin(p.ttl) + '</b></span></div></div>' +
+    '<p class="xs" style="margin:0;color:#D6EBF0">اعرض الرمز على موظف ' + esc(p.name) + ' ليمسحه بكاميرا جواله. الرمز خاص بك وبهذا الشريك، ويتغير كل ' + perkMin(p.ttl) + '. ارفع سطوع الشاشة إن تعذّر المسح.</p>' +
+    (p.terms ? '<p class="xs" style="margin:0;color:#D6EBF0">' + esc(p.terms) + '</p>' : '') + '</div></div>';
+}
 V.perks = function () {
   perkLoad();
   var P = S.temp.perk || {}, d = P.data;
   if (!d) return shell('مزايا المشتركين', 'خصومات حصرية للمشتركين', P.err ? '<div class="note warn">' + esc(P.err) + '</div><button class="btn" type="button" data-act="perkReload">إعادة المحاولة</button>' : '<div style="display:flex;justify-content:center;padding:40px"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>');
-  var st = d.demo ? 'demo' : d.status;
+  var st = d.demo ? 'demo' : d.status, ps = d.partners || [];
   var b = '<section class="pkcard"><div class="pkhead"><span class="logo">' + ic('logo', 22, '#fff') + '</span><div><small>منصة بصمة التميّز</small><b>بطاقة عضوية</b></div>' +
     '<span class="chip" style="margin-inline-start:auto">' + (st === 'active' ? 'فعّالة' : st === 'demo' ? 'نموذج' : 'غير مفعّلة') + '</span></div>' +
     '<p class="pkname">' + esc(d.demo ? 'اسم المشترك' : d.name) + '</p>';
-  var ps = d.partners || [], hasQr = ps.some(function (p) { return p.method !== 'code'; });
-  if (st === 'active' && !hasQr) {
-    b += '<p class="small" style="margin:0;color:#E6F4F7;position:relative;z-index:1">عضويتك فعّالة' + (d.end ? ' حتى <span class="num">' + esc(d.end) + '</span>' : '') + '. أكواد الخصم تظهر لك تحت كل شريك.</p>';
-  } else if (st === 'active') {
-    b += '<div class="pkqrwrap"><div id="pkqr" class="pkqrin"><div class="spinner" role="status" aria-label="جارٍ إنشاء الرمز"></div></div>' +
-      '<div class="pktime"><svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3.2"/><circle id="pkring" class="pkring" cx="18" cy="18" r="15.9" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" transform="rotate(-90 18 18)"/></svg><span aria-live="off">يتجدد الرمز خلال <b id="pkleft" class="num">30</b> ثانية</span></div></div>' +
-      '<p class="xs" style="margin:0;color:#D6EBF0;position:relative;z-index:1">اعرض الرمز على الشريك ليمسحه بكاميرا جواله. الرمز يتغير كل 30 ثانية، فلا تفيد صورة الشاشة غيرك.' + (d.end ? ' العضوية صالحة حتى <span class="num">' + esc(d.end) + '</span>.' : '') + '</p>';
-    setTimeout(perkTick, 0);
+  if (st === 'active') {
+    b += '<p class="small" style="margin:0;color:#E6F4F7;position:relative;z-index:1;line-height:1.8">عضويتك فعّالة' + (d.end ? ' حتى <span class="num">' + esc(d.end) + '</span>' : '') + '. اختر الشريك واضغط «عرض رمز الخصم»، أو استخدم كود الخصم الظاهر تحته.</p>';
   } else {
-    var msg = st === 'demo' ? 'المزايا للمشتركين فقط: بطاقة عضوية برمز QR وأكواد خصم حصرية لدى الشركاء. اشترك الآن لتحصل عليها.'
+    var msg = st === 'demo' ? 'المزايا للمشتركين فقط: رمز QR خاص بكل شريك وأكواد خصم حصرية. اشترك الآن لتحصل عليها.'
       : st === 'trial' ? 'المزايا متاحة للمشتركين في الباقات المدفوعة. يمكنك اختيار باقة وإرسال إيصال التحويل الآن، وتعود المزايا بعد اعتماده.'
       : (st === 'suspended' ? 'اشتراكك موقوف' : 'انتهى اشتراكك') + '، فتوقفت المزايا. جدّد الاشتراك لتعود المزايا.';
     b += '<div class="pklock"><p class="small" style="margin:0;line-height:1.8">🔒 ' + msg + '</p>' + (st === 'demo' ? '<button class="btn sm" type="button" data-act="subscribe">اشترك الآن</button>' : '<button class="btn sm" type="button" data-act="goReceipt">' + (st === 'trial' ? 'الاشتراك وإرسال الإيصال' : 'تجديد الاشتراك') + '</button>') + '</div>';
@@ -722,23 +730,27 @@ V.perks = function () {
   b += '</section>';
   b += '<h2 style="margin:6px 0 0;font-size:17px">الشركاء والخصومات</h2>';
   b += ps.length ? ps.map(function (p) {
-    var logo = p.logo ? '<img class="pklogo" src="' + attr(p.logo) + '" alt="">' : '<span class="pklogo pkini" aria-hidden="true">' + esc(String(p.name || '؟').trim().charAt(0)) + '</span>';
     var how = '';
     if (p.method === 'code') {
       how = st === 'active' && p.code
         ? '<div class="pkcode"><span class="small muted">كود الخصم</span><b class="num" dir="ltr">' + esc(p.code) + '</b><button class="btn sm" type="button" data-act="perkCopy" data-code="' + attr(p.code) + '">نسخ</button></div>' +
           (p.howTo ? '<p class="small" style="margin:0">' + esc(p.howTo) + '</p>' : '') + (p.link ? '<a class="btn sm pri" style="align-self:flex-start" href="' + attr(p.link) + '" target="_blank" rel="noopener">' + (/wa\.me|whatsapp/i.test(p.link) ? 'احجز عبر واتساب' : 'افتح الرابط') + '</a>' : '')
         : '<p class="small muted" style="margin:0">🔒 كود الخصم يظهر للمشتركين الفعّالين فقط.</p>';
-    } else how = st === 'active' ? '<p class="xs muted" style="margin:0">اعرض بطاقة QR أعلى الصفحة على الشريك.</p>' : '';
-    return '<section class="card pkp"><div style="display:flex;gap:10px;align-items:center">' + logo + '<div style="flex:1;min-width:0"><b style="font-size:16px">' + esc(p.name) + '</b>' + (p.category ? ' <span class="chip c-ok">' + esc(p.category) + '</span>' : '') + '</div></div>' +
+    } else how = st === 'active' && d.keys
+        ? '<button class="btn pri" type="button" data-act="perkShow" data-id="' + attr(p.id) + '" style="align-self:flex-start">عرض رمز الخصم</button>'
+        : '<p class="small muted" style="margin:0">🔒 رمز الخصم يظهر للمشتركين الفعّالين فقط.</p>';
+    return '<section class="card pkp"><div style="display:flex;gap:10px;align-items:center">' + perkLogo(p) + '<div style="flex:1;min-width:0"><b style="font-size:16px">' + esc(p.name) + '</b>' + (p.category ? ' <span class="chip c-ok">' + esc(p.category) + '</span>' : '') + '</div></div>' +
       '<div class="pkdisc">' + esc(p.discount) + '</div>' + (p.details ? '<p class="small" style="margin:0;line-height:1.8">' + esc(p.details) + '</p>' : '') +
       '<div class="pkmeta">' + (p.location ? '<span>📍 ' + (p.mapUrl ? '<a href="' + attr(p.mapUrl) + '" target="_blank" rel="noopener">' + esc(p.location) + '</a>' : esc(p.location)) + '</span>' : (p.mapUrl ? '<span>📍 <a href="' + attr(p.mapUrl) + '" target="_blank" rel="noopener">الموقع على الخريطة</a></span>' : '')) +
       (p.phone ? '<span>📞 <a href="tel:' + attr(p.phone) + '" class="num" dir="ltr">' + esc(p.phone) + '</a></span>' : '') + (PK_LIM[p.limit] ? '<span>⏱️ ' + PK_LIM[p.limit] + '</span>' : '') + '</div>' +
       how + (p.terms ? '<p class="xs muted" style="margin:0">' + esc(p.terms) + '</p>' : '') + '</section>';
   }).join('') : '<p class="empty">سيُعلن عن الشركاء قريباً.</p>';
   b += '<p class="xs muted" style="text-align:center;margin:0">الخصومات يقدّمها الشركاء وقد تتغير أو تتوقف. التفاصيل في <a href="terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</p>';
-  return shell('مزايا المشتركين', 'خصومات حصرية للمشتركين', b);
+  var open = S.temp.pkOpen && st === 'active' && d.keys ? ps.filter(function (x) { return x.id === S.temp.pkOpen && x.method !== 'code'; })[0] : null;
+  if (S.temp.pkOpen && !open) S.temp.pkOpen = null;
+  return shell('مزايا المشتركين', 'خصومات حصرية للمشتركين', b) + (open ? perkSheet(d, open) : '');
 };
+
 /* ---------- الاشتراك (v2.1) ---------- */
 V.subscribe = function () {
   var c = C(), w = S.temp.sub || (S.temp.sub = { plan: 'yearly' }), done = S.temp.subDone, full = !!(S.seats && S.seats.full), left = S.seats ? S.seats.left : null;
@@ -1743,6 +1755,8 @@ A.sendReceipt = function () {
     .then(function (r) { S.myReceipts = r.receipts || []; render(); });
 };
 A.perkReload = function () { perkLoad(true); render(); };
+A.perkShow = function (el) { S.temp.pkOpen = el.dataset.id; render(); };
+A.perkClose = function () { S.temp.pkOpen = null; render(); };
 A.perkCopy = function (el) { var c = el.dataset.code || ''; if (navigator.clipboard) navigator.clipboard.writeText(c).then(function () {}, function () {}); toast('تم نسخ الكود ' + c); };
 A.goReceipt = function () { go('settings'); setTimeout(function () { var x = document.getElementById('receipt'); if (x) x.scrollIntoView({ block: 'start' }); }, 60); };
 A.showLogin = function () { S.showLogin = true; render(); };

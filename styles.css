@@ -200,6 +200,9 @@ fieldset.field legend{font-weight:600;font-size:13px;padding:0}
 .pkp .pkdisc{font-size:18px;font-weight:700;color:var(--pri-t)}
 .pkp .pkmeta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:var(--muted)}
 .pkcard .chip{background:rgba(255,255,255,.18);color:#fff}
+.pksheet{position:fixed;inset:0;z-index:90;background:rgba(5,25,32,.55);display:flex;align-items:flex-end;justify-content:center}
+.pksheet .pkin{width:100%;max-width:480px;max-height:100%;overflow:auto;background:linear-gradient(160deg,#0E7490 0%,#155E75 55%,#0B3B4A 100%);border-radius:24px 24px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+@media (min-width:700px){.pksheet{align-items:center}.pksheet .pkin{border-radius:24px}}
 .pklogo{width:48px;height:48px;border-radius:14px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:none}
 .pkini{display:inline-flex;align-items:center;justify-content:center;background:var(--pri-s);color:var(--pri-t);font-weight:700;font-size:20px;border:0}
 .pkcode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--pri-s);border:1px dashed var(--pri);border-radius:12px;padding:8px 12px}
