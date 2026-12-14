@@ -178,12 +178,14 @@
     var VERIFY = SITE.replace(/[^/]*$/, '') + 'verify.html';
     return '<section class="card" id="perks"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">مزايا المشتركين</h2><button class="btn sm pri" type="button" data-a="pnew">+ إضافة شريك</button></div>' +
       '<p class="small muted" style="margin:0">خصومات الشركاء (كافيهات، صالونات، أي جهة). يظهر للمشترك داخل منصته بطاقة عضوية برمز QR يتغير كل 30 ثانية، والشريك يمسحه بكاميرا جواله فيرى «مشترك فعّال» أو «منتهٍ».</p>' +
+      '<label class="field" style="max-width:340px">مدة قبول رمز QR بعد ظهوره (لكل الشركاء ما لم يُحدَّد للشريك)<select class="in" data-c="pttl">' + Object.keys(PK.ttls || {}).map(function (k) { return '<option value="' + k + '"' + (Number(k) === PK.ttl ? ' selected' : '') + '>' + esc(PK.ttls[k]) + '</option>'; }).join('') + '</select></label>' +
+      '<p class="xs muted" style="margin:-4px 0 0">الرمز يتغير على شاشة المشترك كل 30 ثانية تلقائياً. هذه المدة تحدد كم يبقى الرمز مقبولاً بعد ظهوره (لو تأخر الكاشير أو ضعفت الشبكة). المدة الأطول أريح، لكنها تتيح استخدام صورة شاشة خلالها.</p>' +
       '<label class="check" style="border:0;min-height:36px"><input type="checkbox" data-a="ptrial"' + (PK.trialIncluded ? ' checked' : '') + '><span class="small">تشمل المزايا المشتركين في الفترة التجريبية</span></label>' +
       (PK.partners.length ? PK.partners.map(function (x) {
         var st = x.stats || {};
         var isCode = x.method === 'code';
         return '<article class="subc" style="opacity:' + (x.active ? 1 : .6) + '"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span style="display:flex;align-items:center;gap:8px">' + logoTag(x, 36) + '<b>' + esc(x.name) + '</b></span>' +
-          '<span class="chips">' + (x.category ? '<span class="chip">' + esc(x.category) + '</span>' : '') + '<span class="chip ' + (x.active ? 'c-ok' : '') + '">' + (x.active ? 'ظاهر' : 'موقوف') + '</span>' + (isCode ? '<span class="chip">كود: <b dir="ltr">' + esc(x.code || '') + '</b></span>' : x.needPin ? '<span class="chip">QR · تأكيد برمز سري · ' + esc(LIMS[x.limit] || '') + '</span>' : '<span class="chip">QR · تحقق فقط</span>') + '</span></div>' +
+          '<span class="chips">' + (x.category ? '<span class="chip">' + esc(x.category) + '</span>' : '') + '<span class="chip ' + (x.active ? 'c-ok' : '') + '">' + (x.active ? 'ظاهر' : 'موقوف') + '</span>' + (isCode ? '<span class="chip">كود: <b dir="ltr">' + esc(x.code || '') + '</b></span>' : (x.needPin ? '<span class="chip">QR · تأكيد برمز سري · ' + esc(LIMS[x.limit] || '') + '</span>' : '<span class="chip">QR · تحقق فقط</span>') + '<span class="chip">قبول الرمز: ' + esc((PK.ttls || {})[x.ttl || PK.ttl] || '') + (x.ttl ? '' : ' (العامة)') + '</span>') + '</span></div>' +
           '<p style="margin:4px 0 0;font-weight:700;color:var(--pri-t)">' + esc(x.discount) + '</p>' + (x.details ? '<p class="small muted" style="margin:0">' + esc(x.details) + '</p>' : '') +
           (x.needPin ? '<p class="small" style="margin:4px 0 0">الاستخدامات: هذا الشهر <b class="num">' + (st.month || 0) + '</b> · الكل <b class="num">' + (st.total || 0) + '</b>' + (st.last ? ' · آخرها <span class="num">' + esc(String(st.last).replace('T', ' ').slice(0, 16)) + '</span>' : '') + '</p>' : '') +
           '<div class="btns"><button class="btn sm" type="button" data-a="pedit" data-id="' + esc(x.id) + '">تعديل</button>' +
@@ -213,7 +215,8 @@
           '<p class="xs muted" style="margin:0">يمكنك تغيير الكود متى شئت (مثلاً كل شهر) حتى لا يُستخدم إن انتشر.</p>'
         : '<label class="check" style="border:0;min-height:36px"><input type="checkbox" data-f="needPin"' + (x.needPin ? ' checked' : '') + '><span class="small"><b>تأكيد الخصم وتسجيله برمز سري للشريك</b> (يظهر للشريك زر «Confirm discount» بعد المسح، وتُحسب الاستخدامات)</span></label>' +
           '<div class="grid2">' + inp('pin', base.hasPin ? 'رمز سري جديد (اتركه فارغاً للإبقاء)' : 'الرمز السري للشريك (4–8 أرقام)', x.pin || '', 'text', 'inputmode="numeric" autocomplete="off" dir="ltr"') + sel('limit', 'حد الاستخدام لكل مشترك', x.limit || 'none', LIMS) + '</div>' +
-          '<p class="xs muted" style="margin:0">تغيير الرمز السري يلغي ربط أجهزة الشريك السابقة، فيعيد الشريك الربط بالرمز الجديد.</p>') +
+          (function () { var o = { '': 'المدة العامة (' + ((PK.ttls || {})[PK.ttl] || '') + ')' }; Object.keys(PK.ttls || {}).forEach(function (k) { o[k] = PK.ttls[k]; }); return sel('ttl', 'مدة قبول الرمز عند هذا الشريك', String(x.ttl || ''), o); })() +
+          '<p class="xs muted" style="margin:0">تُطبَّق مدة الشريك عند المسح من جهازه المربوط. تغيير الرمز السري يلغي ربط أجهزة الشريك السابقة.</p>') +
       '<label class="field">تفاصيل تظهر للمشترك<textarea class="in" rows="2" data-f="details">' + esc(x.details || '') + '</textarea></label>' +
       '<div class="grid2">' + inp('location', 'الموقع (المدينة/الحي)', x.location) + inp('phone', 'هاتف الشريك', x.phone, 'tel') + '</div>' +
       inp('mapUrl', 'رابط خرائط Google (اختياري)', x.mapUrl, 'url', 'dir="ltr" placeholder="https://maps.app.goo.gl/…"') +
@@ -333,6 +336,7 @@
     if (m) m.value = p.months; if (am && p.price !== '') am.value = p.price;
   });
   document.addEventListener('change', function (ev) {
+    if (ev.target.dataset && ev.target.dataset.c === 'pttl') { run(call('setPerkTtl', { ttl: ev.target.value }), 'تم الحفظ').then(function (p) { PK = p; render(); }); return; }
     if (ev.target.id !== 'plogo' || !M || M.kind !== 'partner') return;
     var f = ev.target.files && ev.target.files[0]; if (!f) return;
     var draft = partnerDraft();
