@@ -181,3 +181,28 @@ details.card[open]>summary::after{transform:rotate(180deg)}
 fieldset.field legend{font-weight:600;font-size:13px;padding:0}
 .demo-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
 .demo-bar .btns{flex-wrap:wrap}
+
+/* ---------- مزايا المشتركين ---------- */
+.pkcard{position:relative;overflow:hidden;background:linear-gradient(140deg,#0E7490 0%,#155E75 55%,#0B3B4A 100%);color:#fff;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px -12px rgba(14,116,144,.55)}
+.pkcard::after{content:"";position:absolute;inset:auto -60px -80px auto;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.07);pointer-events:none}
+.pkhead{display:flex;align-items:center;gap:10px}
+.pkhead .logo{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.16);display:inline-flex;align-items:center;justify-content:center}
+.pkhead small{display:block;font-size:11px;color:#CFE9EF}
+.pkname{font-size:20px;font-weight:700;margin:0;color:#fff}
+.pkqrwrap{align-self:center;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative;z-index:1}
+.pkqrin{background:#fff;border-radius:18px;padding:8px;width:236px;height:236px;display:flex;align-items:center;justify-content:center}
+.pkqrin canvas{width:220px;height:220px;image-rendering:pixelated}
+.pktime{display:flex;align-items:center;gap:8px;font-size:13px;color:#E6F4F7}
+.pkring{transition:stroke-dashoffset 1s linear}
+.pklock{background:rgba(255,255,255,.12);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;position:relative;z-index:1}
+.pklock .btn{align-self:flex-start}
+.pkp{display:flex;flex-direction:column;gap:6px}
+.pkp .pkdisc{font-size:18px;font-weight:700;color:var(--pri-t)}
+.pkp .pkmeta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:var(--muted)}
+.pkcard .chip{background:rgba(255,255,255,.18);color:#fff}
+.pklogo{width:48px;height:48px;border-radius:14px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:none}
+.pkini{display:inline-flex;align-items:center;justify-content:center;background:var(--pri-s);color:var(--pri-t);font-weight:700;font-size:20px;border:0}
+.pkcode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--pri-s);border:1px dashed var(--pri);border-radius:12px;padding:8px 12px}
+.pkcode b{font-size:20px;letter-spacing:1.5px;color:var(--pri-t);font-family:Inter,monospace}
+.pkcode .btn{margin-inline-start:auto}
+@media (prefers-reduced-motion:reduce){.pkring{transition:none}}

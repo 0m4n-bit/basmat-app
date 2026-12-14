@@ -60,6 +60,7 @@ var I = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 3v5h5M19 21v-5h-5"/>',
+  gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7M12 8v13M12 8C10.5 4 7 4 7 6.2 7 8 12 8 12 8zM12 8c1.5-4 5-4 5-1.8C17 8 12 8 12 8z"/>',
   print2: '', logo: '<path d="M12 3c-4 0-7 3-7 7v2"/><path d="M19 12v-2c0-3.9-3.1-7-7-7"/><path d="M8.5 21c-1-2-1.5-4-1.5-7v-4a5 5 0 0 1 10 0v2"/><path d="M12 10v5c0 2 .5 4 1.5 6"/><path d="M16.5 15.5c0 1.8.3 3.5.9 5"/>'
 };
 function ic(name, size, color) { return '<svg data-i="' + name + '" width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (color || 'currentColor') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[name] || '') + '</svg>'; }
@@ -648,13 +649,96 @@ V.response = function (p) {
 
 /* ---------- المزيد ---------- */
 V.more = function () {
-  var items = [['forms', 'النماذج والروابط', 'link'], ['visits', 'الزيارات الصفية', 'eye'], ['grades', 'تحليل النتائج', 'chart'], ['register', 'سجل المعلم الأول', 'book'], ['plan', 'خطة المادة', 'target'], ['cv', 'المشاركات والمساهمات', 'award'], ['comps', 'المسابقات', 'trophy'], ['meetings', 'الاجتماعات', 'meet'], ['followups', 'المتابعة الشهرية', 'check'], ['profdev', 'الإنماء المهني', 'cap'], ['settings', 'الإعدادات', 'gear']];
+  var items = [['perks', 'مزايا المشتركين', 'gift'], ['forms', 'النماذج والروابط', 'link'], ['visits', 'الزيارات الصفية', 'eye'], ['grades', 'تحليل النتائج', 'chart'], ['register', 'سجل المعلم الأول', 'book'], ['plan', 'خطة المادة', 'target'], ['cv', 'المشاركات والمساهمات', 'award'], ['comps', 'المسابقات', 'trophy'], ['meetings', 'الاجتماعات', 'meet'], ['followups', 'المتابعة الشهرية', 'check'], ['profdev', 'الإنماء المهني', 'cap'], ['settings', 'الإعدادات', 'gear']];
   var b = '<section class="card flush">' + items.map(function (x) { return '<button type="button" class="row" data-act="go" data-v="' + x[0] + '"><span class="avatar" style="background:var(--pri-s);border-radius:12px">' + ic(x[2], 20, 'var(--pri)') + '</span><span class="grow"><span class="ttl">' + x[1] + '</span></span>' + ic('chev', 18) + '</button>'; }).join('') + '</section>';
   if (S.demo) b = '<section class="card" style="display:flex;flex-direction:column;gap:8px"><h2>منصتك الخاصة</h2><p class="small muted" style="margin:0">كل ما تراه هنا جاهز لمدرستك بعد الاشتراك، مع تجربة مجانية 3 أيام.</p><button class="btn pri block" type="button" data-act="subscribe">اشترك الآن</button><button class="btn block" type="button" data-act="showLogin">دخول المشتركين</button></section>' + b;
   b += '<p class="xs muted" style="text-align:center">بصمة التميّز ' + esc(C().APP_VERSION) + '</p>' + '<p class="xs muted" style="text-align:center;margin:0"><a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a> · <a href="terms.html" target="_blank" rel="noopener">شروط الاستخدام</a></p>';
   return shell('المزيد', S.d.settings.currentYear, b);
 };
 
+/* ---------- مزايا المشتركين (v3.4) ---------- */
+var PK_LIM = { none: '', day: 'مرة واحدة يومياً', week: 'مرة واحدة أسبوعياً', month: 'مرة واحدة شهرياً' };
+function perkVerifyUrl(code) { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'verify.html?c=' + code; }
+function perkDay(w) { return new Date(w * 30000 + 4 * 3600000).toISOString().slice(0, 10); }
+function perkB64(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function perkCode(cd, w) {
+  var k = (cd.keys || []).filter(function (x) { return x[0] === perkDay(w); })[0];
+  if (!k || !window.crypto || !crypto.subtle || !window.TextEncoder) return Promise.resolve(null);
+  var en = new TextEncoder();
+  return crypto.subtle.importKey('raw', en.encode(k[1]), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    .then(function (key) { return crypto.subtle.sign('HMAC', key, en.encode('w|' + w)); })
+    .then(function (sig) { return cd.code + '.' + w + '.' + perkB64(sig).slice(0, 12); });
+}
+function perkLoad(force) {
+  var P = S.temp.perk || {};
+  if (P.loading) return;
+  if (P.data && !force && Date.now() - P.at < 3 * 3600000) return;
+  var t0 = Date.now();
+  S.temp.perk = { loading: true, data: P.data, at: P.at };
+  var job = S.demo ? window.basmatLicense('perksPublic', []).then(function (r) { return { demo: true, partners: r.partners || [], trialIncluded: r.trialIncluded }; }) : call('perkCard');
+  job.then(function (d) { if (d.now) d.off = d.now - Math.round((t0 + Date.now()) / 2); S.temp.perk = { data: d, at: Date.now() }; if (S.view === 'perks') render(); },
+    function (e) { S.temp.perk = { err: (e && e.message) || 'تعذّر التحميل', data: P.data, at: P.at }; if (S.view === 'perks') render(); });
+}
+function perkTick() {
+  var box = document.getElementById('pkqr'); if (!box || S.view !== 'perks') return;
+  var d = S.temp.perk && S.temp.perk.data; if (!d || !d.keys) return;
+  var now = Date.now() + (d.off || 0), w = Math.floor(now / 30000), left = Math.max(1, 30 - Math.floor((now % 30000) / 1000));
+  var l = document.getElementById('pkleft'); if (l) l.textContent = left;
+  var ring = document.getElementById('pkring'); if (ring) ring.style.strokeDashoffset = String(100 - left / 30 * 100);
+  if (!(d.keys || []).some(function (k) { return k[0] === perkDay(w + 120); })) perkLoad(true);
+  if (box.dataset.w === String(w)) return;
+  box.dataset.w = String(w);
+  perkCode(d, w).then(function (c) {
+    if (box.dataset.w !== String(w)) return;
+    if (!c) { box.innerHTML = '<p class="small" style="color:#0B1F26;text-align:center;padding:10px">تعذّر إنشاء الرمز في هذا المتصفح. يُرجى تحديث المتصفح أو فتح المنصة من Chrome أو Safari.</p>'; return; }
+    var cv = document.createElement('canvas'); window.BasmatQR.toCanvas(cv, perkVerifyUrl(c), 660);
+    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'رمز التحقق من العضوية');
+    box.innerHTML = ''; box.appendChild(cv);
+  });
+}
+setInterval(perkTick, 1000);
+V.perks = function () {
+  perkLoad();
+  var P = S.temp.perk || {}, d = P.data;
+  if (!d) return shell('مزايا المشتركين', 'خصومات حصرية للمشتركين', P.err ? '<div class="note warn">' + esc(P.err) + '</div><button class="btn" type="button" data-act="perkReload">إعادة المحاولة</button>' : '<div style="display:flex;justify-content:center;padding:40px"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>');
+  var st = d.demo ? 'demo' : d.status;
+  var b = '<section class="pkcard"><div class="pkhead"><span class="logo">' + ic('logo', 22, '#fff') + '</span><div><small>منصة بصمة التميّز</small><b>بطاقة عضوية</b></div>' +
+    '<span class="chip" style="margin-inline-start:auto">' + (st === 'active' ? 'فعّالة' : st === 'demo' ? 'نموذج' : 'غير مفعّلة') + '</span></div>' +
+    '<p class="pkname">' + esc(d.demo ? 'اسم المشترك' : d.name) + '</p>';
+  var ps = d.partners || [], hasQr = ps.some(function (p) { return p.method !== 'code'; });
+  if (st === 'active' && !hasQr) {
+    b += '<p class="small" style="margin:0;color:#E6F4F7;position:relative;z-index:1">عضويتك فعّالة' + (d.end ? ' حتى <span class="num">' + esc(d.end) + '</span>' : '') + '. أكواد الخصم تظهر لك تحت كل شريك.</p>';
+  } else if (st === 'active') {
+    b += '<div class="pkqrwrap"><div id="pkqr" class="pkqrin"><div class="spinner" role="status" aria-label="جارٍ إنشاء الرمز"></div></div>' +
+      '<div class="pktime"><svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3.2"/><circle id="pkring" class="pkring" cx="18" cy="18" r="15.9" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" transform="rotate(-90 18 18)"/></svg><span aria-live="off">يتجدد الرمز خلال <b id="pkleft" class="num">30</b> ثانية</span></div></div>' +
+      '<p class="xs" style="margin:0;color:#D6EBF0;position:relative;z-index:1">اعرض الرمز على الشريك ليمسحه بكاميرا جواله. الرمز يتغير كل 30 ثانية، فلا تفيد صورة الشاشة غيرك.' + (d.end ? ' العضوية صالحة حتى <span class="num">' + esc(d.end) + '</span>.' : '') + '</p>';
+    setTimeout(perkTick, 0);
+  } else {
+    var msg = st === 'demo' ? 'المزايا للمشتركين فقط: بطاقة عضوية برمز QR وأكواد خصم حصرية لدى الشركاء. اشترك الآن لتحصل عليها.'
+      : st === 'trial' ? 'المزايا متاحة للمشتركين في الباقات المدفوعة. يمكنك اختيار باقة وإرسال إيصال التحويل الآن، وتعود المزايا بعد اعتماده.'
+      : (st === 'suspended' ? 'اشتراكك موقوف' : 'انتهى اشتراكك') + '، فتوقفت المزايا. جدّد الاشتراك لتعود المزايا.';
+    b += '<div class="pklock"><p class="small" style="margin:0;line-height:1.8">🔒 ' + msg + '</p>' + (st === 'demo' ? '<button class="btn sm" type="button" data-act="subscribe">اشترك الآن</button>' : '<button class="btn sm" type="button" data-act="goReceipt">' + (st === 'trial' ? 'الاشتراك وإرسال الإيصال' : 'تجديد الاشتراك') + '</button>') + '</div>';
+  }
+  b += '</section>';
+  b += '<h2 style="margin:6px 0 0;font-size:17px">الشركاء والخصومات</h2>';
+  b += ps.length ? ps.map(function (p) {
+    var logo = p.logo ? '<img class="pklogo" src="' + attr(p.logo) + '" alt="">' : '<span class="pklogo pkini" aria-hidden="true">' + esc(String(p.name || '؟').trim().charAt(0)) + '</span>';
+    var how = '';
+    if (p.method === 'code') {
+      how = st === 'active' && p.code
+        ? '<div class="pkcode"><span class="small muted">كود الخصم</span><b class="num" dir="ltr">' + esc(p.code) + '</b><button class="btn sm" type="button" data-act="perkCopy" data-code="' + attr(p.code) + '">نسخ</button></div>' +
+          (p.howTo ? '<p class="small" style="margin:0">' + esc(p.howTo) + '</p>' : '') + (p.link ? '<a class="btn sm pri" style="align-self:flex-start" href="' + attr(p.link) + '" target="_blank" rel="noopener">' + (/wa\.me|whatsapp/i.test(p.link) ? 'احجز عبر واتساب' : 'افتح الرابط') + '</a>' : '')
+        : '<p class="small muted" style="margin:0">🔒 كود الخصم يظهر للمشتركين الفعّالين فقط.</p>';
+    } else how = st === 'active' ? '<p class="xs muted" style="margin:0">اعرض بطاقة QR أعلى الصفحة على الشريك.</p>' : '';
+    return '<section class="card pkp"><div style="display:flex;gap:10px;align-items:center">' + logo + '<div style="flex:1;min-width:0"><b style="font-size:16px">' + esc(p.name) + '</b>' + (p.category ? ' <span class="chip c-ok">' + esc(p.category) + '</span>' : '') + '</div></div>' +
+      '<div class="pkdisc">' + esc(p.discount) + '</div>' + (p.details ? '<p class="small" style="margin:0;line-height:1.8">' + esc(p.details) + '</p>' : '') +
+      '<div class="pkmeta">' + (p.location ? '<span>📍 ' + (p.mapUrl ? '<a href="' + attr(p.mapUrl) + '" target="_blank" rel="noopener">' + esc(p.location) + '</a>' : esc(p.location)) + '</span>' : (p.mapUrl ? '<span>📍 <a href="' + attr(p.mapUrl) + '" target="_blank" rel="noopener">الموقع على الخريطة</a></span>' : '')) +
+      (p.phone ? '<span>📞 <a href="tel:' + attr(p.phone) + '" class="num" dir="ltr">' + esc(p.phone) + '</a></span>' : '') + (PK_LIM[p.limit] ? '<span>⏱️ ' + PK_LIM[p.limit] + '</span>' : '') + '</div>' +
+      how + (p.terms ? '<p class="xs muted" style="margin:0">' + esc(p.terms) + '</p>' : '') + '</section>';
+  }).join('') : '<p class="empty">سيُعلن عن الشركاء قريباً.</p>';
+  b += '<p class="xs muted" style="text-align:center;margin:0">الخصومات يقدّمها الشركاء وقد تتغير أو تتوقف. التفاصيل في <a href="terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</p>';
+  return shell('مزايا المشتركين', 'خصومات حصرية للمشتركين', b);
+};
 /* ---------- الاشتراك (v2.1) ---------- */
 V.subscribe = function () {
   var c = C(), w = S.temp.sub || (S.temp.sub = { plan: 'yearly' }), done = S.temp.subDone, full = !!(S.seats && S.seats.full), left = S.seats ? S.seats.left : null;
@@ -1658,6 +1742,8 @@ A.sendReceipt = function () {
   run(readFile(f).then(function (x) { return call('sendReceipt', { file: { name: x.name, mime: x.mime, data: x.data }, plan: pl ? pl.value : '', notes: nt ? nt.value.trim() : '' }); }), 'تم إرسال الإيصال، وسيُجدَّد اشتراكك بعد المراجعة')
     .then(function (r) { S.myReceipts = r.receipts || []; render(); });
 };
+A.perkReload = function () { perkLoad(true); render(); };
+A.perkCopy = function (el) { var c = el.dataset.code || ''; if (navigator.clipboard) navigator.clipboard.writeText(c).then(function () {}, function () {}); toast('تم نسخ الكود ' + c); };
 A.goReceipt = function () { go('settings'); setTimeout(function () { var x = document.getElementById('receipt'); if (x) x.scrollIntoView({ block: 'start' }); }, 60); };
 A.showLogin = function () { S.showLogin = true; render(); };
 A.backDemo = function () { S.showLogin = false; if (S.demo && S.d) render(); else startDemo(); };

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#155E75">
+<meta name="robots" content="noindex">
+<title>التحقق من العضوية – منصة بصمة التميّز</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=3.3.0">
+<style>
+body{min-height:100vh;background:var(--bg)}
+.vtop{background:var(--pri-d);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+.vtop b{font-size:15px}.vtop small{display:block;font-size:11px;color:#CFE9EF}
+.vwrap{max-width:520px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.vres{border-radius:22px;padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center;color:#fff}
+.vres .big{font-size:56px;line-height:1}
+.vres h1{margin:0;font-size:30px;color:#fff;letter-spacing:.5px;font-family:Inter,'IBM Plex Sans Arabic',sans-serif;direction:ltr}
+.vres .ar{font-size:17px;font-weight:600;opacity:.95}
+.vres .en{direction:ltr;font-family:Inter,'IBM Plex Sans Arabic',sans-serif}
+.en{direction:ltr;unicode-bidi:isolate}
+.vres p{margin:0;font-size:15px}
+.vres .who{font-size:22px;font-weight:700}
+.vres.ok{background:linear-gradient(160deg,#059669,#047857)}
+.vres.bad{background:linear-gradient(160deg,#DC2626,#B91C1C)}
+.vres.warn{background:linear-gradient(160deg,#D97706,#B45309)}
+.vclock{font-variant-numeric:tabular-nums;font-size:14px;background:rgba(255,255,255,.18);border-radius:99px;padding:4px 12px;display:inline-flex;align-items:center;gap:6px}
+.vclock i{width:8px;height:8px;border-radius:50%;background:#fff;display:inline-block;animation:vp 1s ease-in-out infinite}
+@keyframes vp{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.vclock i{animation:none}}
+.vdisc{font-size:20px;font-weight:700;color:var(--pri-t)}
+</style>
+</head>
+<body>
+<header class="vtop"><span class="logo" aria-hidden="true" style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.16);display:inline-flex;align-items:center;justify-content:center;font-weight:700">ب</span><div><small>منصة بصمة التميّز</small><b><span lang="en">Member check</span> · التحقق من العضوية</b></div></header>
+<main id="root" class="vwrap"><div style="display:flex;justify-content:center;padding:40px"><div class="spinner" role="status" aria-label="جارٍ التحقق"></div></div></main>
+<script src="config.js?v=3.3.0"></script>
+<script src="api.js?v=3.3.0"></script>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('root');
+  var qs = new URLSearchParams(location.search), code = (qs.get('c') || '').trim(), pre = qs.get('p') || '';
+  var KEY = 'basmat_partner_dev', dev = '', devName = '', R = null, partners = null, busy = false;
+  try { dev = localStorage.getItem(KEY) || ''; devName = localStorage.getItem(KEY + '_n') || ''; } catch (e) {}
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function setDev(t, n) { dev = t || ''; devName = n || ''; try { if (t) { localStorage.setItem(KEY, t); localStorage.setItem(KEY + '_n', n || ''); } else { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '_n'); } } catch (e) {} }
+  function lic(fn, args) { return window.basmatLicense(fn, args); }
+  function fmtAt(a) { return String(a || '').replace('T', ' ').slice(0, 16); }
+  /* [لون، علامة، العنوان بالإنجليزية، العنوان بالعربية، شرح بالإنجليزية، شرح بالعربية] – أغلب موظفي الشركاء يقرؤون الإنجليزية */
+  var MSG = {
+    active: ['ok', '✅', 'ACTIVE MEMBER', 'مشترك فعّال', 'Apply the member discount.', 'يُرجى تطبيق خصم المشترك.'],
+    trial: ['bad', '❌', 'NOT ELIGIBLE', 'اشتراك تجريبي – غير مشمول', 'Trial account. No discount.', 'المزايا للمشتركين في الباقات المدفوعة فقط.'],
+    expired: ['bad', '❌', 'EXPIRED', 'الاشتراك منتهٍ', 'No discount.', 'لا يشمل هذا المشترك الخصم حالياً.'],
+    suspended: ['bad', '❌', 'SUSPENDED', 'الاشتراك موقوف', 'No discount.', 'لا يشمل هذا المشترك الخصم حالياً.'],
+    pending: ['bad', '❌', 'NOT ACTIVE', 'الاشتراك غير مفعّل', 'No discount.', 'لا يشمل هذا المشترك الخصم حالياً.'],
+    old: ['warn', '⏱️', 'CODE EXPIRED', 'انتهت صلاحية الرمز', 'The code changes every 30 seconds. Ask the member to reopen the card, then scan again.', 'يُرجى أن يفتح المشترك البطاقة من جديد، ثم امسح الرمز الجديد.'],
+    invalid: ['bad', '❌', 'INVALID CODE', 'رمز غير صحيح', 'This is not a Basmat membership card.', 'هذا الرمز ليس بطاقة عضوية من منصة بصمة التميّز.']
+  };
+  function clock() { var d = new Date(); return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+  setInterval(function () { var c = document.getElementById('vclk'); if (c) c.textContent = clock(); }, 1000);
+
+  function linkBox() {
+    if (dev) return '<section class="card" style="display:flex;flex-direction:column;gap:8px"><p class="small" style="margin:0"><span class="en" lang="en">Linked to</span> · هذا الجهاز مربوط بالشريك: <b>' + esc(devName) + '</b></p><button class="btn sm" type="button" data-v="unlink" style="align-self:flex-start">Unlink · إلغاء الربط</button></section>';
+    var list = (partners || []).filter(function (p) { return p.needPin; });
+    return '<details class="card"' + (pre || !code ? ' open' : '') + '><summary class="small" style="cursor:pointer;font-weight:600"><span class="en" lang="en">Partner? Link this device</span> · هل أنت شريك؟ اربط هذا الجهاز</summary>' +
+      (partners === null ? '<p class="small muted">جارٍ التحميل…</p>' : !list.length ? '<p class="small muted" style="margin:8px 0 0">لا يوجد شركاء يستخدمون تأكيد الخصم حالياً.</p>' :
+      '<form id="lf" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"><label class="field"><span><span lang="en">Partner</span> · الشريك</span><select class="in" id="lp">' + list.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === pre ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field"><span><span lang="en">PIN</span> · الرمز السري (من فريق المنصة)</span><input class="in" id="lpin" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8"></label><button class="btn pri" type="submit">Link device · ربط الجهاز</button>' +
+      '<p class="xs muted" style="margin:0">يُربط الجهاز مرة واحدة، وبعدها يظهر زر «تأكيد استخدام الخصم» بعد كل مسح.</p></form>') + '</details>';
+  }
+  function view() {
+    var h = '';
+    if (!code) {
+      h += '<section class="card" style="text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center"><span style="font-size:42px" aria-hidden="true">📷</span><h1 style="margin:0;font-size:20px" class="en" lang="en">Scan the member\'s QR code</h1><p class="small en" lang="en" style="margin:0;line-height:1.7">Open the phone camera, point it at the QR code on the member card, then tap the link.</p><h2 style="margin:0;font-size:17px">امسح رمز بطاقة العضوية</h2><p class="small muted" style="margin:0;line-height:1.8">افتح كاميرا الجوال ووجّهها إلى رمز QR في بطاقة المشترك، ثم اضغط الرابط الذي يظهر. تفتح هذه الصفحة وتُظهر حالة الاشتراك.</p></section>';
+    } else if (!R) {
+      h += '<div style="display:flex;justify-content:center;padding:40px"><div class="spinner" role="status" aria-label="جارٍ التحقق"></div></div>';
+    } else if (R.error) {
+      h += '<div class="note warn">' + esc(R.error) + '</div><button class="btn" type="button" data-v="retry">إعادة المحاولة</button>';
+    } else {
+      var m = MSG[R.result] || MSG.invalid;
+      h += '<section class="vres ' + m[0] + '" role="status"><span class="big" aria-hidden="true">' + m[1] + '</span><h1 lang="en">' + m[2] + '</h1><p class="ar">' + m[3] + '</p>' +
+        (R.firstName && R.result !== 'invalid' ? '<p class="who">' + esc(R.firstName) + '</p>' : '') + '<p class="en" lang="en">' + m[4] + '</p><p style="font-size:13px;opacity:.9">' + m[5] + '</p>' +
+        (R.result === 'active' && R.end ? '<p class="en" lang="en" style="font-size:13px;opacity:.9">Valid until <span class="num">' + esc(R.end) + '</span></p>' : '') +
+        '<span class="vclock"><i></i><span id="vclk">' + clock() + '</span></span></section>';
+      if (R.partner) {
+        var p = R.partner;
+        h += '<section class="card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:10px">' + (p.logo ? '<img src="' + esc(p.logo) + '" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:contain;background:#fff;border:1px solid var(--line)">' : '') + '<p class="small muted" style="margin:0"><span class="en" lang="en">Discount at</span> · خصم <b>' + esc(p.name) + '</b></p></div><div class="vdisc">' + esc(p.discount) + '</div>' + (p.terms ? '<p class="xs muted" style="margin:0">' + esc(p.terms) + '</p>' : '');
+        if (R.result === 'active') {
+          if (R.redeemed) h += '<div class="note" style="background:var(--pri-s);border-color:transparent"><b class="en" lang="en">✅ Discount recorded</b> · <b>تم تسجيل الاستخدام</b><br><span class="small">' + esc(fmtAt(R.redeemed.at)) + (R.redeemed.month != null ? ' · استخدامات هذا الشهر: <span class="num">' + R.redeemed.month + '</span>' : '') + '</span></div>';
+          else if (R.usedAt) h += '<div class="note warn"><b class="en" lang="en">❌ Already used (' + esc(fmtAt(R.usedAt)) + ')</b><br>استخدم هذا المشترك الخصم مسبقاً في هذه الفترة. لا يُطبَّق مرة أخرى.</div>';
+          else h += '<button class="btn pri block" type="button" data-v="redeem"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Saving… جارٍ التسجيل' : '<span lang="en">Confirm discount</span> · تأكيد استخدام الخصم') + '</button>';
+        }
+        h += '</section>';
+      }
+      if (R.result === 'old' || R.result === 'invalid') h += '<button class="btn" type="button" data-v="retry"><span lang="en">Check again</span> · إعادة التحقق</button>';
+    }
+    h += linkBox();
+    h += '<p class="xs muted" style="text-align:center;margin:0">لا تعرض هذه الصفحة إلا الاسم الأول وحالة الاشتراك. للاستفسار: فريق الدعم <a href="https://api.whatsapp.com/send?phone=96897464626" target="_blank" rel="noopener" class="num">97464626</a></p>';
+    root.innerHTML = h;
+  }
+  function verify() {
+    R = null; view();
+    lic('perkVerify', [code, dev]).then(function (r) { if (r.unlinked) setDev(''); R = r; view(); }, function (e) { R = { error: (e && e.message) || 'تعذّر الاتصال. يُرجى المحاولة مرة أخرى.' }; view(); });
+  }
+  function loadPartners() { lic('perksPublic', []).then(function (r) { partners = r.partners || []; view(); }, function () { partners = []; view(); }); }
+  root.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-v]'); if (!el) return;
+    var v = el.dataset.v;
+    if (v === 'retry') verify();
+    else if (v === 'unlink') { if (confirm('إلغاء ربط هذا الجهاز بالشريك؟')) { setDev(''); view(); if (partners === null) loadPartners(); } }
+    else if (v === 'redeem') {
+      if (busy) return; busy = true; view();
+      lic('perkRedeem', [code, dev]).then(function (r) { busy = false; R.redeemed = r; view(); }, function (e) { busy = false; var msg = (e && e.message) || 'تعذّر التسجيل'; view(); alertBox(/مسبقاً/.test(msg) ? '❌ Already used · ' + msg : msg); });
+    }
+  });
+  function alertBox(t) { var d = document.createElement('div'); d.className = 'note warn'; d.setAttribute('role', 'alert'); d.textContent = t; root.insertBefore(d, root.firstChild); window.scrollTo(0, 0); }
+  root.addEventListener('submit', function (ev) {
+    if (ev.target.id !== 'lf') return; ev.preventDefault();
+    var pid = document.getElementById('lp').value, pin = document.getElementById('lpin').value.trim();
+    if (!/^\d{4,8}$/.test(pin)) { alertBox('الرمز السري من 4 إلى 8 أرقام'); return; }
+    var btn = ev.target.querySelector('button'); btn.disabled = true; btn.textContent = 'جارٍ الربط…';
+    lic('perkLink', [pid, pin]).then(function (r) { setDev(r.dev, r.partner.name); if (code) verify(); else view(); alertBoxOk('✅ Device linked · تم ربط الجهاز بـ ' + r.partner.name); },
+      function (e) { btn.disabled = false; btn.textContent = 'Link device · ربط الجهاز'; alertBox(/غير صحيح/.test(e && e.message || '') ? '❌ Wrong PIN · الرمز السري غير صحيح' : ((e && e.message) || 'تعذّر الربط')); });
+  });
+  function alertBoxOk(t) { setTimeout(function () { var d = document.createElement('div'); d.className = 'note'; d.style.background = 'var(--pri-s)'; d.textContent = t; root.insertBefore(d, root.firstChild); }, 50); }
+  if (!dev) loadPartners();
+  if (code) verify(); else view();
+})();
+</script>
+</body>
+</html>

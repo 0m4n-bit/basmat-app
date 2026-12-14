@@ -114,7 +114,7 @@
       '<section class="card"><label class="field">بحث<input id="q" class="in" type="search" placeholder="الاسم، المدرسة، البريد، الهاتف، الرمز" value="' + esc(F.q) + '"></label>' +
       '<div class="filters" role="group" aria-label="تصفية">' + f('all', 'الكل', m.total) + f('pending', 'طلبات جديدة', m.pending || 0) + f('trial', 'تجريبي', m.trial || 0) + f('active', 'فعّال', m.active || 0) + f('soon', 'ينتهي قريباً', m.soon || 0) + f('expired', 'منتهٍ', m.expired || 0) + f('suspended', 'موقوف', m.suspended || 0) + '</div></section>' +
       '<div id="list" style="display:flex;flex-direction:column;gap:10px">' + (list.length ? list.map(subCard).join('') : '<div class="empty card" style="text-align:center;color:var(--muted)">لا يوجد مشتركون' + (m.total ? ' بهذا التصفية' : ' بعد. اضغط «+ مشترك جديد».') + '</div>') + '</div>' +
-      receiptsCard() + plansCard() + paymentsCard() +
+      receiptsCard() + plansCard() + perksCard() + paymentsCard() +
       '<section class="card"><h2>الإعدادات</h2><p class="small muted" style="margin:0">رابط الخادم المركزي (في config.js):</p><p style="margin:0"><code>' + esc(D.licenseUrl || '') + '</code></p>' +
       '<p class="small muted" style="margin:0">رابط المنصة للمشتركين: <a href="' + esc(SITE) + '" target="_blank" rel="noopener" dir="ltr">' + esc(SITE) + '</a></p>' +
       '<label class="field">طريقة الدفع (تظهر للمعلم في صفحة الاشتراك وعند التجديد)<textarea id="payInfo" class="in" rows="3" placeholder="مثال: تحويل إلى حساب بنك مسقط رقم … باسم … أو عبر رقم الهاتف …">' + esc(D.payInfo || '') + '</textarea></label>' +
@@ -142,6 +142,91 @@
         '<div class="btns"><a class="btn sm" target="_blank" rel="noopener" href="' + esc(r.url) + '">عرض الإيصال</a>' +
         (r.status === 'new' ? '<button class="btn sm pri" type="button" data-a="approverc" data-id="' + esc(r.id) + '">اعتماد وتجديد</button><button class="btn sm" type="button" data-a="rejectrc" data-id="' + esc(r.id) + '">رفض</button>' : '') + '</div></div>';
     }).join('') + '</section>';
+  }
+  /* ---------- مزايا المشتركين (الشركاء والخصومات) ---------- */
+  var PK = null, LIMS = { none: 'بلا حد', day: 'مرة يومياً', week: 'مرة أسبوعياً', month: 'مرة شهرياً' };
+  var CATS = ['كافيه', 'مطعم', 'صالون', 'مكتبة وقرطاسية', 'لياقة ورياضة', 'تدريب ودورات', 'متجر', 'أخرى'];
+  function loadPerks() { return call('perks').then(function (p) { PK = p; render(); }, function () {}); }
+  function logoTag(x, n) { return x.logo ? '<img src="' + esc(x.logo) + '" alt="" style="width:' + n + 'px;height:' + n + 'px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--line)">' : '<span aria-hidden="true" style="width:' + n + 'px;height:' + n + 'px;border-radius:10px;background:var(--pri-s);color:var(--pri-t);display:inline-flex;align-items:center;justify-content:center;font-weight:700">' + esc(String(x.name || '؟').trim().charAt(0)) + '</span>'; }
+  /* تصغير الشعار في المتصفح (حتى 160 بكسل) قبل حفظه */
+  function shrinkLogo(file) {
+    return new Promise(function (res, rej) {
+      if (!/^image\//.test(file.type)) return rej(new Error('يُرجى اختيار صورة'));
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, 160 / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+          var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var g = cv.getContext('2d');
+          g.drawImage(img, 0, 0, w, h);
+          var out = cv.toDataURL('image/png');
+          if (out.length > 44000) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); out = cv.toDataURL('image/jpeg', 0.85); }
+          if (out.length > 44000) out = cv.toDataURL('image/jpeg', 0.6);
+          res(out);
+        };
+        img.onerror = function () { rej(new Error('تعذّرت قراءة الصورة')); };
+        img.src = fr.result;
+      };
+      fr.onerror = function () { rej(new Error('تعذّرت قراءة الصورة')); };
+      fr.readAsDataURL(file);
+    });
+  }
+  function partnerById(id) { return (PK && PK.partners || []).filter(function (x) { return x.id === id; })[0]; }
+  function monthName(m) { try { return new Date(m + '-15').toLocaleDateString('ar-OM', { month: 'long', year: 'numeric' }); } catch (e) { return m; } }
+  function perksCard() {
+    if (!PK) return '<section class="card"><h2>مزايا المشتركين</h2><p class="small muted" style="margin:0">جارٍ التحميل…</p></section>';
+    var VERIFY = SITE.replace(/[^/]*$/, '') + 'verify.html';
+    return '<section class="card" id="perks"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">مزايا المشتركين</h2><button class="btn sm pri" type="button" data-a="pnew">+ إضافة شريك</button></div>' +
+      '<p class="small muted" style="margin:0">خصومات الشركاء (كافيهات، صالونات، أي جهة). يظهر للمشترك داخل منصته بطاقة عضوية برمز QR يتغير كل 30 ثانية، والشريك يمسحه بكاميرا جواله فيرى «مشترك فعّال» أو «منتهٍ».</p>' +
+      '<label class="check" style="border:0;min-height:36px"><input type="checkbox" data-a="ptrial"' + (PK.trialIncluded ? ' checked' : '') + '><span class="small">تشمل المزايا المشتركين في الفترة التجريبية</span></label>' +
+      (PK.partners.length ? PK.partners.map(function (x) {
+        var st = x.stats || {};
+        var isCode = x.method === 'code';
+        return '<article class="subc" style="opacity:' + (x.active ? 1 : .6) + '"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span style="display:flex;align-items:center;gap:8px">' + logoTag(x, 36) + '<b>' + esc(x.name) + '</b></span>' +
+          '<span class="chips">' + (x.category ? '<span class="chip">' + esc(x.category) + '</span>' : '') + '<span class="chip ' + (x.active ? 'c-ok' : '') + '">' + (x.active ? 'ظاهر' : 'موقوف') + '</span>' + (isCode ? '<span class="chip">كود: <b dir="ltr">' + esc(x.code || '') + '</b></span>' : x.needPin ? '<span class="chip">QR · تأكيد برمز سري · ' + esc(LIMS[x.limit] || '') + '</span>' : '<span class="chip">QR · تحقق فقط</span>') + '</span></div>' +
+          '<p style="margin:4px 0 0;font-weight:700;color:var(--pri-t)">' + esc(x.discount) + '</p>' + (x.details ? '<p class="small muted" style="margin:0">' + esc(x.details) + '</p>' : '') +
+          (x.needPin ? '<p class="small" style="margin:4px 0 0">الاستخدامات: هذا الشهر <b class="num">' + (st.month || 0) + '</b> · الكل <b class="num">' + (st.total || 0) + '</b>' + (st.last ? ' · آخرها <span class="num">' + esc(String(st.last).replace('T', ' ').slice(0, 16)) + '</span>' : '') + '</p>' : '') +
+          '<div class="btns"><button class="btn sm" type="button" data-a="pedit" data-id="' + esc(x.id) + '">تعديل</button>' +
+          (x.needPin ? '<button class="btn sm" type="button" data-a="plink" data-id="' + esc(x.id) + '">رابط ربط جهاز الشريك</button><button class="btn sm" type="button" data-a="preport" data-id="' + esc(x.id) + '">تقرير الشهر</button>' : '') +
+          '<button class="btn sm" type="button" data-a="ptoggle" data-id="' + esc(x.id) + '">' + (x.active ? 'إيقاف' : 'إظهار') + '</button></div></article>';
+      }).join('') : '<p class="empty" style="margin:0">لا يوجد شركاء بعد. اضغط «إضافة شريك».</p>') +
+      '<p class="xs muted" style="margin:0">صفحة التحقق للشركاء: <a href="' + esc(VERIFY) + '" target="_blank" rel="noopener" dir="ltr">' + esc(VERIFY) + '</a></p>' +
+      (PK.recent && PK.recent.length ? '<details><summary class="small" style="cursor:pointer">آخر الاستخدامات (' + PK.recent.length + ')</summary><div class="tablewrap"><table class="table"><thead><tr><th>الوقت</th><th>الشريك</th><th>المشترك</th></tr></thead><tbody>' +
+        PK.recent.map(function (r) { return '<tr><td class="num">' + esc(String(r.at).replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(r.partnerName) + '</td><td>' + esc(r.subName || r.subId) + '</td></tr>'; }).join('') + '</tbody></table></div></details>' : '') +
+      '</section>';
+  }
+  function partnerModal() {
+    var base = M.id ? partnerById(M.id) : { active: true, limit: 'day', needPin: true, method: 'qr' };
+    var x = M.d || base, method = x.method === 'code' ? 'code' : 'qr', logo = M.logo !== undefined ? M.logo : (base.logo || '');
+    var cats = '<datalist id="pcats">' + CATS.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>';
+    var radio = function (v, t, d) { return '<label class="check" style="flex:1;min-width:140px;align-items:flex-start"><input type="radio" name="pmethod" value="' + v + '" data-a="pmethod"' + (method === v ? ' checked' : '') + '><span><b>' + t + '</b><br><span class="xs muted">' + d + '</span></span></label>'; };
+    return '<h2>' + (M.id ? 'تعديل الشريك' : 'شريك جديد') + '</h2>' +
+      '<div style="display:flex;align-items:center;gap:12px">' + logoTag({ name: x.name || base.name, logo: logo }, 56) + '<div style="display:flex;flex-direction:column;gap:6px"><label class="btn sm" style="cursor:pointer">' + (logo ? 'تغيير الشعار' : 'رفع شعار (اختياري)') + '<input type="file" id="plogo" accept="image/*" style="display:none"></label>' + (logo ? '<button class="btn sm" type="button" data-a="plogorm">إزالة الشعار</button>' : '') + '</div></div>' +
+      '<div class="grid2">' + inp('name', 'اسم الشريك *', x.name) + inp('category', 'النوع (كافيه، صالون…)', x.category, 'text', 'list="pcats"') + '</div>' + cats +
+      inp('discount', 'الخصم أو الميزة * (مثال: 15% على المشروبات)', x.discount) +
+      '<fieldset class="field" style="border:0;padding:0;margin:0"><legend>طريقة الحصول على الخصم</legend><div class="chips" style="gap:8px">' +
+        radio('qr', 'بطاقة QR', 'المشترك يعرض البطاقة، والشريك يمسحها بكاميرا جواله') + radio('code', 'كود خصم', 'تكتب كوداً يظهر للمشتركين الفعّالين فقط') + '</div></fieldset>' +
+      (method === 'code'
+        ? inp('code', 'كود الخصم *', x.code, 'text', 'dir="ltr" autocomplete="off" placeholder="BASMAT15"') +
+          inp('howTo', 'طريقة الاستخدام (مثال: اكتبه في الموقع أو اذكره عند الحجز عبر واتساب)', x.howTo) +
+          inp('link', 'رابط الحجز أو الموقع (اختياري)', x.link, 'url', 'dir="ltr" placeholder="https://wa.me/968XXXXXXXX"') +
+          '<p class="xs muted" style="margin:0">يمكنك تغيير الكود متى شئت (مثلاً كل شهر) حتى لا يُستخدم إن انتشر.</p>'
+        : '<label class="check" style="border:0;min-height:36px"><input type="checkbox" data-f="needPin"' + (x.needPin ? ' checked' : '') + '><span class="small"><b>تأكيد الخصم وتسجيله برمز سري للشريك</b> (يظهر للشريك زر «Confirm discount» بعد المسح، وتُحسب الاستخدامات)</span></label>' +
+          '<div class="grid2">' + inp('pin', base.hasPin ? 'رمز سري جديد (اتركه فارغاً للإبقاء)' : 'الرمز السري للشريك (4–8 أرقام)', x.pin || '', 'text', 'inputmode="numeric" autocomplete="off" dir="ltr"') + sel('limit', 'حد الاستخدام لكل مشترك', x.limit || 'none', LIMS) + '</div>' +
+          '<p class="xs muted" style="margin:0">تغيير الرمز السري يلغي ربط أجهزة الشريك السابقة، فيعيد الشريك الربط بالرمز الجديد.</p>') +
+      '<label class="field">تفاصيل تظهر للمشترك<textarea class="in" rows="2" data-f="details">' + esc(x.details || '') + '</textarea></label>' +
+      '<div class="grid2">' + inp('location', 'الموقع (المدينة/الحي)', x.location) + inp('phone', 'هاتف الشريك', x.phone, 'tel') + '</div>' +
+      inp('mapUrl', 'رابط خرائط Google (اختياري)', x.mapUrl, 'url', 'dir="ltr" placeholder="https://maps.app.goo.gl/…"') +
+      '<label class="field">شروط الخصم (اختياري)<textarea class="in" rows="2" data-f="terms" placeholder="مثال: لا يُجمع مع عروض أخرى">' + esc(x.terms || '') + '</textarea></label>' +
+      '<div class="grid2">' + inp('order', 'الترتيب', x.order || 0, 'number') + '<label class="check" style="border:0;min-height:36px;align-self:end"><input type="checkbox" data-f="active"' + (x.active ? ' checked' : '') + '><span class="small">ظاهر للمشتركين</span></label></div>' +
+      '<div class="btns"><button class="btn pri" type="button" data-a="psave">حفظ</button><button class="btn" type="button" data-a="close">إلغاء</button>' + (M.id ? '<button class="btn danger" type="button" data-a="pdel" data-id="' + esc(M.id) + '">حذف الشريك</button>' : '') + '</div>';
+  }
+  function partnerDraft() {
+    var base = M.d || (M.id ? partnerById(M.id) : {}), o = {}, k;
+    for (k in base) o[k] = base[k];
+    var c = collect(); for (k in c) o[k] = c[k];
+    var r = app.querySelector('.modal input[name=pmethod]:checked'); if (r) o.method = r.value;
+    return o;
   }
   function plansCard() {
     var l = D.planList || [];
@@ -192,6 +277,8 @@
         '<div class="grid2">' + inp('date', 'تاريخ الدفع', new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10), 'date') + sel('method', 'الطريقة', 'تحويل بنكي', { 'تحويل بنكي': 'تحويل بنكي', 'نقداً': 'نقداً', 'ثواني': 'ثواني', 'أخرى': 'أخرى' }) + '</div>' +
         '<label class="field">ملاحظات<input class="in" data-f="notes"></label>' +
         '<div class="btns"><button class="btn pri" type="button" data-a="savepay">حفظ الدفعة وتمديد الاشتراك</button><button class="btn" type="button" data-a="close">إلغاء</button></div>';
+    } else if (M.kind === 'partner') {
+      b = partnerModal();
     } else if (M.kind === 'welcome') {
       var s3 = byId(M.id), txt = welcomeText(s3, M.pw);
       b = '<h2>رسالة الترحيب</h2>' + (M.pw ? '<p class="small" style="margin:0">كلمة المرور المؤقتة: <b class="num" dir="ltr">' + esc(M.pw) + '</b> – تظهر الآن فقط، أرسلها للمشترك.</p>' : '') + '<textarea class="in" rows="11" id="wt">' + esc(txt) + '</textarea>' +
@@ -225,8 +312,8 @@
       }, function () {});
     }, 20000);
   }
-  function load() { return run(call('list')).then(function (d) { D = d; render(); if (d.demoBuilding) watchDemo(d.demoBuiltAt || 0); }); }
-  function collect() { var o = {}; app.querySelectorAll('.modal [data-f]').forEach(function (x) { o[x.dataset.f] = x.value.trim(); }); return o; }
+  function load() { return run(call('list')).then(function (d) { D = d; render(); if (d.demoBuilding) watchDemo(d.demoBuiltAt || 0); loadPerks(); }); }
+  function collect() { var o = {}; app.querySelectorAll('.modal [data-f]').forEach(function (x) { o[x.dataset.f] = x.type === 'checkbox' ? x.checked : x.value.trim(); }); return o; }
 
   document.addEventListener('submit', function (ev) {
     if (ev.target.id !== 'lf') return; ev.preventDefault();
@@ -245,6 +332,12 @@
     var m = app.querySelector('[data-f="months"]'), am = app.querySelector('[data-f="amount"]');
     if (m) m.value = p.months; if (am && p.price !== '') am.value = p.price;
   });
+  document.addEventListener('change', function (ev) {
+    if (ev.target.id !== 'plogo' || !M || M.kind !== 'partner') return;
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    var draft = partnerDraft();
+    shrinkLogo(f).then(function (d) { M.d = draft; M.logo = d; render(); }, function (e) { toast(e.message, true); });
+  });
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-a]'); if (!el) return;
     var a = el.dataset.a, id = el.dataset.id;
@@ -255,6 +348,25 @@
     else if (a === 'pay') { M = { kind: 'pay', id: id }; render(); }
     else if (a === 'welcome') { M = { kind: 'welcome', id: id }; render(); }
     else if (a === 'close' || a === 'bg') { M = null; render(); }
+    else if (a === 'pnew') { M = { kind: 'partner' }; render(); }
+    else if (a === 'pedit') { M = { kind: 'partner', id: id }; render(); }
+    else if (a === 'pmethod') { M.d = partnerDraft(); M.d.method = el.value; render(); }
+    else if (a === 'plogorm') { M.d = partnerDraft(); M.logo = ''; render(); }
+    else if (a === 'psave') {
+      var po = partnerDraft(); if (M.id) po.id = M.id;
+      delete po.stats; delete po.hasPin;
+      if (M.logo !== undefined) { if (M.logo) po.logo = M.logo; else { delete po.logo; po.logoRemove = true; } } else delete po.logo;
+      run(call('savePartner', { partner: po }), 'تم حفظ الشريك').then(function (p) { PK = p; M = null; render(); });
+    }
+    else if (a === 'pdel') { if (!confirm('حذف هذا الشريك؟ تبقى سجلات الاستخدام السابقة.')) return; run(call('deletePartner', { id: id }), 'تم الحذف').then(function (p) { PK = p; M = null; render(); }); }
+    else if (a === 'ptoggle') { var px = partnerById(id); if (!px) return; var q = {}; for (var k in px) q[k] = px[k]; q.active = !px.active; delete q.logo; delete q.stats; run(call('savePartner', { partner: q }), q.active ? 'ظاهر للمشتركين' : 'تم الإيقاف').then(function (p) { PK = p; render(); }); }
+    else if (a === 'ptrial') { run(call('setPerksTrial', { on: el.checked }), 'تم الحفظ').then(function (p) { PK = p; render(); }); }
+    else if (a === 'plink') { var pl = partnerById(id); copy(SITE.replace(/[^/]*$/, '') + 'verify.html?p=' + encodeURIComponent(id)); toast('نُسخ رابط ربط جهاز ' + (pl ? pl.name : 'الشريك') + '. أرسله للشريك مع الرمز السري.'); }
+    else if (a === 'preport') {
+      var pr = partnerById(id); if (!pr) return;
+      var txt = 'تقرير مزايا منصة بصمة التميّز\nالشريك: ' + pr.name + '\nالخصم: ' + pr.discount + '\nالشهر: ' + monthName(PK.month) + '\nعدد الاستخدامات هذا الشهر: ' + ((pr.stats || {}).month || 0) + '\nإجمالي الاستخدامات: ' + ((pr.stats || {}).total || 0) + '\n\nشكراً لشراكتكم 🌟\nفريق منصة بصمة التميّز';
+      if (pr.phone) window.open('https://api.whatsapp.com/send?phone=' + (String(pr.phone).replace(/\D/g, '').length === 8 ? '968' : '') + String(pr.phone).replace(/\D/g, '') + '&text=' + encodeURIComponent(txt), '_blank'); else copy(txt);
+    }
     else if (a === 'months') { var x = app.querySelector('[data-f="months"]'); if (x) x.value = el.dataset.v; }
     else if (a === 'copywt') { copy(document.getElementById('wt').value); }
     else if (a === 'save') {
